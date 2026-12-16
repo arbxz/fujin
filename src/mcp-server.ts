@@ -7,6 +7,7 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import consola, { type ConsolaReporter } from "consola";
+import { runPendingCleanups } from "./cleanup.js";
 import { canAttemptFix } from "./fix.js";
 import { runPipeline } from "./pipeline.js";
 import { mapWithLimit } from "./semaphore.js";
@@ -426,4 +427,28 @@ function nextStep(projects: RunSummary[], dryRun: boolean): string {
     }
   }
   return lines.join("\n");
+}
+
+/**
+ * How `fujin mcp` ends: when the client closes stdin, closes the connection
+ * or sends a signal. An apply_fix still running holds the repository on its
+ * fix branch with backups on disk, and its finally block never runs once the
+ * process exits, so the pending cleanups (switch back, drop the empty branch,
+ * remove backups) run first. Safe to call more than once.
+ */
+export function shutdown(close: () => Promise<void>, exit: (code: number) => void): () => void {
+  let started = false;
+  return () => {
+    if (started) return;
+    started = true;
+    void (async () => {
+      try {
+        const unfinished = await runPendingCleanups();
+        for (const left of unfinished) consola.warn(`fujin mcp stopped mid-fix; check ${left}`);
+        await close();
+      } finally {
+        exit(0);
+      }
+    })().catch(() => {});
+  };
 }

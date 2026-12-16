@@ -312,7 +312,7 @@ export async function cliMode() {
       Object.assign(console, new Console({ stdout: process.stderr, stderr: process.stderr }));
       const config = await buildConfig(opts);
       const projects = await getProjects(config, opts);
-      const [{ Workspace }, { createMcpServer }, { StdioServerTransport }] = await Promise.all([
+      const [{ Workspace }, { createMcpServer, shutdown }, { StdioServerTransport }] = await Promise.all([
         import("./workspace.js"),
         import("./mcp-server.js"),
         import("@modelcontextprotocol/sdk/server/stdio.js"),
@@ -323,7 +323,7 @@ export async function cliMode() {
         ...(opts.cache === false ? { cachePath: null } : {}),
       });
       const server = createMcpServer(ws, version, { readOnly: opts.readOnly === true });
-      const stop = () => void server.close().finally(() => process.exit(0));
+      const stop = shutdown(() => server.close(), (code) => process.exit(code));
       server.onclose = stop;
       process.stdin.once("close", stop);
       process.once("SIGINT", stop).once("SIGTERM", stop);

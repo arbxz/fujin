@@ -8,7 +8,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import consola from "consola";
 import { mcpLaunch } from "../src/cli.js";
-import { createMcpServer, fixConfig, type McpServerOptions, type PipelineRunner } from "../src/mcp-server.js";
+import { pendingCount, registerCleanup } from "../src/cleanup.js";
+import { createMcpServer, fixConfig, shutdown, type McpServerOptions, type PipelineRunner } from "../src/mcp-server.js";
 import { FIX_TOOLS, TOOLS } from "../src/mcp-tools.js";
 import type { FujinConfig, ProjectInfo, ProjectReport } from "../src/types.js";
 import { Workspace } from "../src/workspace.js";
@@ -327,6 +328,29 @@ describe("fujin mcp fixes", () => {
       consola.setReporters(reporters);
       consola.level = level;
     }
+  });
+});
+
+describe("shutdown", () => {
+  // A client that quits mid-apply_fix must not leave the repository on the
+  // fix branch: the pipeline's finally block never runs once the process exits.
+  it("unwinds a fix in flight before it exits, once", async () => {
+    const order: string[] = [];
+    registerCleanup({ describe: () => "repo", run: async () => void order.push("cleanup") });
+    let exited!: () => void;
+    const done = new Promise<void>((resolve) => (exited = resolve));
+    const stop = shutdown(
+      async () => void order.push("close"),
+      (code) => {
+        order.push(`exit ${code}`);
+        exited();
+      },
+    );
+    stop();
+    stop();
+    await done;
+    assert.deepEqual(order, ["cleanup", "close", "exit 0"]);
+    assert.equal(pendingCount(), 0);
   });
 });
 
