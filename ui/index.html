@@ -54,8 +54,9 @@
 
           <div class="tab-body" role="tabpanel" id="help-assistant" aria-labelledby="tab-assistant">
             <p class="secondary">
-              Claude Code, Claude Desktop or any other MCP client can list these projects, audit them and add folders.
-              It can't install, upgrade, commit, push or release anything: for those it tells you which fujin command to run.
+              Claude Code, Claude Desktop or any other MCP client can list these projects, audit them, add folders,
+              and fix advisories on a local audit-fix branch after previewing the fix. It never pushes, merges or releases:
+              for those it tells you which fujin command to run. Add --read-only to the setup to keep it to reading and auditing.
             </p>
             <ol class="steps">
               <li>Copy the setup for your client below. The paths are already this app's own.</li>
@@ -65,6 +66,7 @@
                   <li>“Which of my projects need attention?”</li>
                   <li>“Audit every project that hasn't been audited yet.”</li>
                   <li>“What's open on fujin, and what would fix it?”</li>
+                  <li>“Fix the high advisories on fujin.”</li>
                   <li>“Watch ~/work/api as well.”</li>
                 </ul>
               </li>
