@@ -1,0 +1,17 @@
+{
+  "name": "@fujin/desktop",
+  "private": true,
+  "version": "2.0.0",
+  "description": "fujin's dashboard in its own window",
+  "type": "module",
+  "scripts": {
+    "runtime": "pnpm -w run bundle",
+    "dev": "pnpm run runtime && tauri dev",
+    "build": "pnpm run runtime && tauri build",
+    "icon": "tauri icon icon.png",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

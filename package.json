@@ -1,0 +1,77 @@
+{
+  "name": "fujin",
+  "version": "2.0.0",
+  "description": "Periodically audit, fix, and verify npm/pnpm/yarn projects",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "fujin": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "ui"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "node --import tsx --import ./test/helpers/isolate-git.ts --test \"test/**/*.test.ts\"",
+    "test:watch": "node --import tsx --import ./test/helpers/isolate-git.ts --test --watch \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
+    "lighthouse": "lhci autorun",
+    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "bundle": "node scripts/bundle.mjs",
+    "desktop": "pnpm --filter @fujin/desktop dev",
+    "desktop:build": "pnpm --filter @fujin/desktop build"
+  },
+  "keywords": [
+    "audit",
+    "npm",
+    "pnpm",
+    "security",
+    "cli"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "commander": "^15.0.0",
+    "consola": "^3.4.2",
+    "cosmiconfig": "^10.0.1",
+    "execa": "^10.0.1",
+    "node-cron": "^4.6.0",
+    "semver": "^7.8.5",
+    "simple-git": "^4.0.2",
+    "yaml": "^2.9.1"
+  },
+  "optionalDependencies": {
+    "eslint": "^10.12.0",
+    "eslint-plugin-sonarjs": "^4.2.2"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.16.1",
+    "@types/node": "^22.20.5",
+    "@types/semver": "^7.8.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "simple-git@<3.36.0": ">=3.36.0",
+      "uuid@<11.1.1": ">=11.1.1",
+      "brace-expansion@>=5.0.0 <5.0.6": ">=5.0.6",
+      "esbuild@>=0.27.3 <0.28.1": ">=0.28.1",
+      "js-yaml@>=4.0.0 <=4.1.1": ">=4.2.0",
+      "brace-expansion@>=3.0.0 <5.0.7": ">=5.0.7",
+      "js-yaml@>=4.0.0 <4.3.0": ">=4.3.0",
+      "brace-expansion@>=4.0.0 <5.0.8": ">=5.0.8",
+      "brace-expansion@>=4.0.0 <5.0.9": ">=5.0.9",
+      "js-yaml@>=4.0.0 <4.3.1": ">=4.3.1",
+      "cross-spawn@>=7.0.0 <7.1.0": ">=7.1.0 <8.0.0",
+      "minimatch@>=7.0.0 <=11.0.7": ">=11.0.8 <12.0.0"
+    }
+  }
+}

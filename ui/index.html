@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="fujin-token" content="%%TOKEN%%" />
+    <meta name="color-scheme" content="light dark" />
+    <title>fujin</title>
+    <link rel="icon" type="image/png" href="/fujin.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="app">
+      <header class="titlebar glass" data-window-titlebar>
+        <div class="brand">
+          <img class="app-icon" src="/fujin.png" width="26" height="26" alt="" />
+          <span>fujin</span>
+        </div>
+        <span class="grow"></span>
+        <span class="updated muted" id="updated"></span>
+        <div class="segmented theme" role="group" aria-label="Theme" id="theme">
+          <button type="button" data-theme-choice="system" aria-pressed="true" title="Match the system"><span data-icon="monitor"></span><span class="sr-only">Match the system</span></button>
+          <button type="button" data-theme-choice="light" aria-pressed="false" title="Light"><span data-icon="sun"></span><span class="sr-only">Light</span></button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark"><span data-icon="moon"></span><span class="sr-only">Dark</span></button>
+        </div>
+        <button class="btn sm" id="help-open" type="button" aria-expanded="false" aria-controls="help">
+          <span data-icon="circle-question-mark"></span><span class="label">Help</span>
+        </button>
+        <button class="btn sm" id="cmd-open" type="button" aria-expanded="false" aria-controls="cmd">
+          <span data-icon="square-terminal"></span><span class="label">Commands</span>
+        </button>
+        <button class="btn sm" id="refresh-all" type="button">
+          <span data-icon="refresh-cw"></span><span class="label">Refresh git</span>
+        </button>
+        <button class="btn sm primary" id="audit-all" type="button">
+          <span data-icon="scan-search"></span><span class="label">Audit all</span>
+        </button>
+      </header>
+
+      <main class="scroll loading" id="main">
+        <section class="panel glass" id="help" aria-labelledby="help-title" hidden>
+          <div class="panel-head">
+            <h2 id="help-title">Help</h2>
+            <div class="segmented" role="tablist" aria-label="Help topics" id="help-tabs">
+              <button type="button" role="tab" id="tab-assistant" aria-controls="help-assistant" aria-selected="true">Assistant</button>
+              <button type="button" role="tab" id="tab-cli" aria-controls="help-cli" aria-selected="false" tabindex="-1">Command line</button>
+            </div>
+            <span class="grow"></span>
+            <button class="btn sm" type="button" id="intro-again">Show the intro</button>
+            <button class="icon-btn" type="button" id="help-close" aria-label="Close help"><span data-icon="x"></span></button>
+          </div>
+
+          <div class="tab-body" role="tabpanel" id="help-assistant" aria-labelledby="tab-assistant">
+            <p class="secondary">
+              Claude Code, Claude Desktop or any other MCP client can list these projects, audit them and add folders.
+              It can't install, upgrade, commit, push or release anything: for those it tells you which fujin command to run.
+            </p>
+            <ol class="steps">
+              <li>Copy the setup for your client below. The paths are already this app's own.</li>
+              <li>Restart the client, or start a new Claude Code session, so it picks up the server.</li>
+              <li>Ask it about your projects, for example:
+                <ul class="prompts">
+                  <li>“Which of my projects need attention?”</li>
+                  <li>“Audit every project that hasn't been audited yet.”</li>
+                  <li>“What's open on fujin, and what would fix it?”</li>
+                  <li>“Watch ~/work/api as well.”</li>
+                </ul>
+              </li>
+            </ol>
+            <div id="assist-body"></div>
+            <p class="help">Audits it runs show here the next time the page loads.</p>
+          </div>
+
+          <div class="tab-body" role="tabpanel" id="help-cli" aria-labelledby="tab-cli" hidden>
+            <p class="secondary">
+              Everything that changes a project, from fixing to releasing, runs from the fujin command line.
+              This app carries its own copy; the line below starts it with the same folders as this window.
+            </p>
+            <div id="cli-body"></div>
+            <h3 class="sub">A typical round</h3>
+            <ol class="steps round">
+              <li><code class="mono">scan</code> lists the projects fujin finds.</li>
+              <li><code class="mono">run --dry-run</code> audits them and says what a fix would change, without changing it.</li>
+              <li><code class="mono">run</code> fixes on a new branch in each repository, checks the build and commits. Nothing is pushed.</li>
+              <li><code class="mono">push</code> and <code class="mono">merge</code> send those branches on once you've looked at them.</li>
+              <li><code class="mono">release --dry-run</code>, then <code class="mono">release</code>, tags a patch release where main has unreleased fixes.</li>
+            </ol>
+            <p class="help">
+              <button class="link-btn" type="button" id="cli-to-cmd">Open Commands</button> to build any of these lines with its options.
+              Scan and dry runs can run right there.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel glass" id="cmd" aria-labelledby="cmd-title" hidden>
+          <div class="panel-head">
+            <h2 id="cmd-title">Commands</h2>
+            <span class="grow"></span>
+            <button class="icon-btn" type="button" id="cmd-close" aria-label="Close commands"><span data-icon="x"></span></button>
+          </div>
+          <p class="secondary">
+            Pick a command and its options to get the line for these projects.
+            Scan and dry runs run here; anything that can commit, push or release is copied into a terminal.
+          </p>
+          <div class="segmented" role="group" aria-label="Command" id="cmd-pick"></div>
+          <p class="help" id="cmd-summary"></p>
+          <div class="cmd-grid">
+            <fieldset class="cmd-flags" id="cmd-flags">
+              <legend class="sr-only">Options</legend>
+            </fieldset>
+            <div class="cmd-side">
+              <div id="cmd-line"></div>
+              <div class="cmd-actions">
+                <button class="btn sm primary" type="button" id="cmd-run"><span data-icon="play"></span><span>Run here</span></button>
+                <button class="btn sm" type="button" id="cmd-stop" hidden><span data-icon="square"></span><span>Stop</span></button>
+                <p class="help" id="cmd-why"></p>
+              </div>
+              <p class="help" id="cmd-status" role="status"></p>
+              <pre class="code mono output" id="cmd-output" tabindex="0" aria-label="Command output" hidden></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="hero glass" aria-labelledby="hero-title" id="hero">
+          <div>
+            <div class="kicker" id="hero-title">Open advisories</div>
+            <div class="big num" id="total">–</div>
+            <div class="secondary" id="hero-sub">Loading projects…</div>
+          </div>
+          <div class="tiles" id="tiles"></div>
+          <div class="bar thick" id="sev-bar" role="img" aria-label="No audit results yet"></div>
+          <div class="legend" id="legend"></div>
+        </section>
+
+        <div class="toolbar">
+          <label class="search">
+            <span data-icon="search"></span>
+            <span class="sr-only">Filter projects</span>
+            <input id="filter" type="search" placeholder="Filter by name or branch" autocomplete="off" />
+          </label>
+          <div class="segmented" role="group" aria-label="Show" id="view">
+            <button type="button" data-view="all" aria-pressed="true">All</button>
+            <button type="button" data-view="attention" aria-pressed="false">Needs attention</button>
+            <button type="button" data-view="advisories" aria-pressed="false">Advisories</button>
+            <button type="button" data-view="git" aria-pressed="false">Local changes</button>
+          </div>
+          <span class="grow"></span>
+          <button class="btn sm" type="button" id="add-open" aria-expanded="false" aria-controls="add-form">
+            <span data-icon="folder-plus"></span><span>Add folder</span>
+          </button>
+        </div>
+
+        <form class="add glass" id="add-form" hidden novalidate>
+          <label for="add-path">Folder to monitor</label>
+          <div class="add-row">
+            <input id="add-path" class="field mono" type="text" placeholder="~/projects/my-app" autocomplete="off" spellcheck="false" aria-describedby="add-help add-error" />
+            <button class="btn sm primary" type="submit" id="add-submit">Add</button>
+            <button class="btn sm" type="button" id="add-cancel">Cancel</button>
+          </div>
+          <p class="help" id="add-help">A project, or a folder that holds several: fujin looks a few levels down, as it does for your roots. <span class="mono">~</span> is your home folder.</p>
+          <p class="error" id="add-error" hidden></p>
+        </form>
+
+        <div class="monitored" id="monitored" hidden>
+          <span class="muted">Added folders</span>
+          <ul id="monitored-list"></ul>
+        </div>
+
+        <h2 class="list-title" id="list-title">Projects</h2>
+        <div class="list glass" id="list" aria-busy="true" aria-labelledby="list-title"></div>
+        <p class="foot muted">
+          Never changes your projects. Ahead and behind compare with the last fetch; “Refresh git” fetches from origin.
+          Audits use your fujin config’s ignore rules.
+        </p>
+      </main>
+    </div>
+    <dialog class="intro glass" id="intro" aria-labelledby="intro-title">
+      <div class="intro-top">
+        <span class="muted num" id="intro-count"></span>
+        <button class="btn sm" type="button" id="intro-skip">Skip</button>
+      </div>
+      <div class="intro-body" id="intro-body"></div>
+      <div class="intro-foot">
+        <div class="dots" id="intro-dots" aria-hidden="true"></div>
+        <span class="grow"></span>
+        <button class="btn sm" type="button" id="intro-back"><span data-icon="arrow-left"></span><span>Back</span></button>
+        <button class="btn sm primary" type="button" id="intro-next"><span>Next</span><span data-icon="arrow-right"></span></button>
+      </div>
+    </dialog>
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" id="announce"></div>
+  </body>
+</html>

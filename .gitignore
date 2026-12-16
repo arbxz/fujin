@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.log
+.env
+
+# Audit reports contain absolute paths, project inventories and build output
+audit-reports/
+*.fujin-backup
+
+# Guard against the legacy report-path bug that wrote reports to the repo root
+/.json
+/.html
+
+# Local Claude Code settings: personal permissions and paths
+.claude/settings.local.json
+
+# Lighthouse CI results
+.lighthouseci/
