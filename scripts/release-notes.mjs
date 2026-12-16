@@ -25,12 +25,10 @@ export const VERSION_FILES = [
 export function readVersions(root) {
   const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
   const json = (file) => JSON.parse(read(file)).version ?? null;
-  const toml = /^\[package\][^[]*?^version\s*=\s*"([^"]+)"/m.exec(
-    read("apps/desktop/src-tauri/Cargo.toml"),
-  );
-  const crate = /^name\s*=\s*"([^"]+)"/m.exec(
-    read("apps/desktop/src-tauri/Cargo.toml").split(/^\[package\]/m)[1] ?? "",
-  )?.[1];
+  // The [package] table: from its header to the next table header.
+  const pkg = read("apps/desktop/src-tauri/Cargo.toml").split(/^\[package\]\s*$/m)[1]?.split(/^\[/m)[0] ?? "";
+  const toml = /^version\s*=\s*"([^"]+)"/m.exec(pkg);
+  const crate = /^name\s*=\s*"([^"]+)"/m.exec(pkg)?.[1];
   const lock = crate
     ? new RegExp(`^name = "${crate}"\\r?\\nversion = "([^"]+)"`, "m").exec(
         read("apps/desktop/src-tauri/Cargo.lock"),

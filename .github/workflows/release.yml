@@ -61,12 +61,17 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           prerelease=""
           case "$version" in *-*) prerelease="--prerelease" ;; esac
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          # Look the release up by listing: a draft has no release under
+          # releases/tags/<tag>, so `gh release view` would miss one left by
+          # an earlier attempt and a re-run would draft a second.
+          find_id() { gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$GITHUB_REF_NAME\")][0].id // empty"; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
             gh release create "$GITHUB_REF_NAME" --draft $prerelease \
               --title "fujin $version" --notes-file release-notes.md --verify-tag
+            id=$(find_id)
           fi
           gh release upload "$GITHUB_REF_NAME" fujin-*.tgz --clobber
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id")
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
 
   desktop:
