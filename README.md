@@ -38,7 +38,7 @@ everything you set up carries over:
 - **Cron Scheduling** — Run audits on a schedule, with overlapping runs prevented
 - **Reporting** — Console summary + JSON and HTML reports, with linked advisories and a suggested next command
 - **Dashboard** — `fujin ui` opens a local, read-only page of every project's advisories, branch, unpushed work and CI
-- **MCP server** — `fujin mcp` lets an assistant read the same status and run audits, without changing any project
+- **MCP server** — `fujin mcp` lets an assistant read the same status, run audits, and preview and apply fixes on a local branch through the same pipeline as `fujin run`
 - **Dry Run** — See exactly what would happen without changing anything
 - **Interrupt-safe** — Ctrl+C unwinds the branch, stash and backups instead of abandoning them
 
@@ -212,10 +212,14 @@ claude mcp add fujin -- node /path/to/fujin/dist/index.js mcp --root ~/projects
 
 It has the same projects, cache and added folders as `fujin ui`, so an
 audit run from either one shows in both. The tools list projects, show one in
-full, refresh git and CI, run audits and add or remove watched folders. It
-can't fix, commit, push, merge or release; the assistant tells you which
-`fujin` command to run instead. [docs/mcp.md](docs/mcp.md) covers setup,
-what to ask, what to check when it doesn't connect, and every tool.
+full, refresh git and CI, run audits and add or remove watched folders.
+`preview_fix` and `apply_fix` run `fujin run`'s pipeline on one project, as a
+dry run or for real: the fix lands on a local `audit-fix/<date>` branch with
+the build verified, and the project goes back to its own branch. It never
+pushes, merges or releases, whatever the config says; the assistant tells you
+which `fujin` command to run for that. `--read-only` leaves the two fix tools
+out. [docs/mcp.md](docs/mcp.md) covers setup, what to ask, what to check when
+it doesn't connect, and every tool.
 
 ### `push` / `merge`
 
@@ -597,9 +601,13 @@ your project is. `--no-research` turns it off.
 **An assistant connected through `fujin mcp` sees your project list.**
 That means paths, branch names, commit subjects and advisories. It can run
 audits (which run your package managers, as above) and `git fetch`, and edit
-the watched-folder list. It can't change a project. Text from projects and the
-registry reaches the model as data, and the server tells it so, but treat a
-connected assistant as able to read anything the dashboard shows.
+the watched-folder list. With `apply_fix` it can also run the fix pipeline on
+a project: install, run its build scripts and commit on a local fix branch,
+the same as `fujin run` with push, merge and release off. It can't push,
+merge or release. Text from projects and the registry reaches the model as
+data, and the server tells it so, but treat a connected assistant as able to
+read anything the dashboard shows, and start the server with `--read-only` if
+it should not change projects at all.
 
 **The dashboard's Commands panel starts the CLI.** Only `scan`, `run
 --dry-run` and `release --dry-run` run from the page, and the server checks

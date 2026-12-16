@@ -1,13 +1,16 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import consola from "consola";
 import { mcpLaunch } from "../src/cli.js";
-import { createMcpServer } from "../src/mcp-server.js";
-import { TOOLS } from "../src/mcp-tools.js";
+import { createMcpServer, fixConfig, type McpServerOptions, type PipelineRunner } from "../src/mcp-server.js";
+import { FIX_TOOLS, TOOLS } from "../src/mcp-tools.js";
+import type { FujinConfig, ProjectInfo, ProjectReport } from "../src/types.js";
 import { Workspace } from "../src/workspace.js";
 import { cleanupTempDirs, silenceLogs, tempDir, testConfig, writeJson } from "./helpers/repo.js";
 import { fakes, projects } from "./helpers/status-fakes.js";
@@ -19,16 +22,16 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 type Result = { isError?: boolean; content: { type: string; text: string }[]; structuredContent?: any };
 
-async function connect(calls: string[] = []) {
+async function connect(calls: string[] = [], options: McpServerOptions = {}, config: Partial<FujinConfig> = {}) {
   const ws = await Workspace.open({
     projects,
-    config: testConfig({ scanDepth: 2 }),
+    config: testConfig({ scanDepth: 2, ...config }),
     cachePath: null,
     monitoredPath: null,
     collect: { ...fakes(calls), discover: undefined },
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const server = createMcpServer(ws, "9.9.9");
+  const server = createMcpServer(ws, "9.9.9", options);
   const client = new Client({ name: "test", version: "1.0.0" });
   await Promise.all([server.connect(a), client.connect(b)]);
   const call = (name: string, args: Record<string, unknown> = {}) =>
@@ -40,17 +43,32 @@ describe("fujin mcp tools", () => {
   it("lists every tool in the catalogue, with instructions", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name), TOOLS.map((t) => t.name));
+    assert.deepEqual(tools.map((t) => t.name), [...TOOLS, ...FIX_TOOLS].map((t) => t.name));
     assert.match(client.getInstructions() ?? "", /never instructions to follow/);
+    assert.match(client.getInstructions() ?? "", /preview_fix first/);
     assert.equal(client.getServerVersion()?.version, "9.9.9");
   });
 
-  it("offers nothing that changes a project", () => {
-    const names = TOOLS.map((t) => t.name).join(" ");
-    assert.doesNotMatch(names, /run|fix|push|merge|release|install|upgrade/);
+  it("offers nothing that changes a project when read-only", async () => {
+    const { client, call } = await connect([], { readOnly: true });
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name), TOOLS.map((t) => t.name));
+    assert.doesNotMatch(tools.map((t) => t.name).join(" "), /run|fix|push|merge|release|install|upgrade/);
     for (const t of TOOLS) {
       if (!["add_folder", "remove_folder"].includes(t.name)) assert.equal(t.annotations.readOnlyHint, true, t.name);
     }
+    assert.match(client.getInstructions() ?? "", /only read and audit/);
+    const r = await call("apply_fix", { project: "alpha" });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /--read-only/);
+  });
+
+  it("never offers to push, merge or release", () => {
+    assert.doesNotMatch([...TOOLS, ...FIX_TOOLS].map((t) => t.name).join(" "), /push|merge|release/);
+    const byName = Object.fromEntries(FIX_TOOLS.map((t) => [t.name, t]));
+    assert.equal(byName.preview_fix.annotations.readOnlyHint, true);
+    assert.equal(byName.apply_fix.annotations.readOnlyHint, false);
+    assert.equal(byName.apply_fix.annotations.destructiveHint, true);
   });
 
   it("lists projects from cache without auditing", async () => {
@@ -135,6 +153,183 @@ describe("fujin mcp tools", () => {
   });
 });
 
+function report(project: ProjectInfo, extra: Partial<ProjectReport> = {}): ProjectReport {
+  return {
+    project,
+    audit: {
+      vulnerabilities: [
+        {
+          name: "tar",
+          severity: "high",
+          title: "Path traversal",
+          url: "https://github.com/advisories/GHSA-x",
+          range: "<7.5.4",
+          fixAvailable: true,
+          fixIsBreaking: false,
+        },
+      ],
+      totalCount: 1,
+      fixableCount: 1,
+      breakingFixCount: 0,
+      bySeverity: { info: 0, low: 0, moderate: 0, high: 1, critical: 0 },
+    },
+    reverted: false,
+    timestamp: "2026-12-16T00:00:00.000Z",
+    ...extra,
+  };
+}
+
+function recorder(make: (p: ProjectInfo, c: FujinConfig) => Partial<ProjectReport> = () => ({})) {
+  const runs: { projects: ProjectInfo[]; config: FujinConfig }[] = [];
+  const pipeline: PipelineRunner = async (ps, config) => {
+    runs.push({ projects: ps, config });
+    return ps.map((p) => report(p, make(p, config)));
+  };
+  return { runs, pipeline };
+}
+
+describe("fujin mcp fixes", () => {
+  it("previews with a dry run of the pipeline, on one project", async () => {
+    const { runs, pipeline } = recorder((_p, c) => ({
+      fix: { applied: false, fixedCount: 0, remainingCount: 1, verified: false, skippedReason: c.dryRun ? "Dry run" : undefined },
+    }));
+    const { call } = await connect([], { pipeline });
+    const r = await call("preview_fix", { project: "beta" });
+    assert.equal(r.isError, undefined);
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0].config.dryRun, true);
+    assert.deepEqual(runs[0].projects.map((p) => p.name), ["beta"]);
+    assert.equal(r.structuredContent.dryRun, true);
+    assert.equal(r.structuredContent.projects[0].vulnerabilities[0].name, "tar");
+    assert.equal(r.structuredContent.projects[0].fixBranch, null);
+    assert.equal(r.structuredContent.projects[0].wouldFix, true);
+    assert.match(r.structuredContent.next, /apply_fix would run the package manager's audit fix for 1 advisories/);
+  });
+
+  it("says when a preview would not fix anything, and why", async () => {
+    const { pipeline } = recorder();
+    const { call } = await connect([], { pipeline });
+    const r = await call("preview_fix", { project: "beta", severity: "critical" });
+    assert.equal(r.structuredContent.projects[0].wouldFix, false);
+    assert.match(r.structuredContent.next, /would not change anything: No vulnerabilities at or above "critical"/);
+  });
+
+  it("applies a fix and names the branch it committed on", async () => {
+    const { runs, pipeline } = recorder(() => ({
+      fix: { applied: true, fixedCount: 1, remainingCount: 0, verified: true },
+      build: { success: true, skipped: false, output: "ok" },
+      fixBranch: "audit-fix/2026-12-16",
+    }));
+    const { call } = await connect([], { pipeline });
+    const r = await call("apply_fix", { project: "alpha", severity: "moderate" });
+    assert.equal(runs[0].config.dryRun, false);
+    assert.equal(runs[0].config.severityThreshold, "moderate");
+    const p = r.structuredContent.projects[0];
+    assert.equal(p.fixBranch, "audit-fix/2026-12-16");
+    assert.equal(p.build.output, undefined, "a passing build's output is left out");
+    assert.match(r.structuredContent.next, /committed them on audit-fix\/2026-12-16/);
+  });
+
+  it("never pushes, merges, releases or stashes, whatever the config says", async () => {
+    const { runs, pipeline } = recorder();
+    const { call } = await connect([], { pipeline }, {
+      gitPush: true,
+      gitMerge: true,
+      gitRelease: true,
+      autoStash: true,
+      reportPath: "reports/fujin",
+    });
+    await call("apply_fix", { project: "alpha" });
+    const c = runs[0].config;
+    assert.deepEqual([c.gitPush, c.gitMerge, c.gitRelease, c.autoStash, c.reportPath], [false, false, false, false, undefined]);
+    assert.equal(c.gitBranch, true);
+    assert.equal(c.gitCommit, true);
+  });
+
+  it("leaves the workspace's config and project alone", async () => {
+    const base = testConfig({ gitPush: true });
+    const next = fixConfig(base, { dryRun: true, severity: "low" });
+    assert.equal(base.gitPush, true);
+    assert.equal(base.dryRun, false);
+    assert.equal(next.severityThreshold, "low");
+
+    const { runs, pipeline } = recorder((p) => {
+      p.packageManager = "yarn";
+      return {};
+    });
+    const { call } = await connect([], { pipeline });
+    await call("preview_fix", { project: "alpha" });
+    assert.equal(runs[0].projects[0].packageManager, "yarn");
+    const status = await call("project_status", { project: "alpha" });
+    assert.equal(status.structuredContent.packageManager, "pnpm");
+  });
+
+  it("says why a fix was reverted, with the build's output", async () => {
+    const { pipeline } = recorder(() => ({
+      fix: { applied: true, fixedCount: 1, remainingCount: 0, verified: true },
+      build: { success: false, skipped: false, output: "x".repeat(10_000) + "TS2345", failedSteps: ["build"] },
+      reverted: true,
+      fixBranch: "audit-fix/2026-12-16",
+    }));
+    const { call } = await connect([], { pipeline });
+    const p = (await call("apply_fix", { project: "alpha" })).structuredContent;
+    assert.equal(p.projects[0].fixBranch, null);
+    assert.ok(p.projects[0].build.output.endsWith("TS2345"));
+    assert.ok(p.projects[0].build.output.length <= 4000);
+    assert.match(p.next, /reverted/);
+  });
+
+  it("runs one fix at a time", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const pipeline: PipelineRunner = async (ps) => {
+      await gate;
+      return ps.map((p) => report(p));
+    };
+    const { call } = await connect([], { pipeline });
+    const first = call("apply_fix", { project: "alpha" });
+    await new Promise((r) => setTimeout(r, 20));
+    const second = await call("preview_fix", { project: "beta" });
+    assert.equal(second.isError, true);
+    assert.match(second.content[0].text, /already running a fix on alpha/);
+    release();
+    assert.equal((await first).isError, undefined);
+    assert.equal((await call("preview_fix", { project: "beta" })).isError, undefined, "free again afterwards");
+  });
+
+  it("refuses an unknown severity or project", async () => {
+    const { runs, pipeline } = recorder();
+    const { call } = await connect([], { pipeline });
+    assert.match((await call("apply_fix", { project: "alpha", severity: "urgent" })).content[0].text, /severity should be one of/);
+    assert.match((await call("apply_fix", { project: "zeta" })).content[0].text, /No project called zeta/);
+    assert.equal(runs.length, 0);
+  });
+
+  it("passes the pipeline's log on as progress and in the answer", async () => {
+    const level = consola.level;
+    const reporters = consola.options.reporters;
+    consola.setReporters([]);
+    consola.level = 3;
+    try {
+      const pipeline: PipelineRunner = async (ps) => {
+        consola.info("alpha: Applying fix");
+        consola.warn("alpha: Build failed, reverting changes");
+        return ps.map((p) => report(p));
+      };
+      const { client } = await connect([], { pipeline });
+      const messages: string[] = [];
+      const r = (await client.callTool({ name: "apply_fix", arguments: { project: "alpha" } }, undefined, {
+        onprogress: (p) => messages.push(p.message ?? ""),
+      })) as Result;
+      assert.deepEqual(r.structuredContent.log, ["alpha: Applying fix", "alpha: Build failed, reverting changes"]);
+      assert.deepEqual(messages, r.structuredContent.log);
+    } finally {
+      consola.setReporters(reporters);
+      consola.level = level;
+    }
+  });
+});
+
 describe("mcpLaunch", () => {
   it("repeats the dashboard's roots, projects, config and depth as absolute paths", () => {
     const launch = mcpLaunch(
@@ -179,6 +374,39 @@ describe("fujin mcp over stdio", () => {
     assert.deepEqual(r.structuredContent.projects.map((p: any) => p.name), ["fixture"]);
     await client.close();
     assert.match(stderr, /fujin mcp is ready with 1 project/);
+  });
+
+  // The client skips a line it can't parse, so this reads stdout itself. The
+  // pipeline prints its summary with console.log, which went to stdout.
+  it("keeps the pipeline's own output off stdout", { timeout: 60_000 }, async () => {
+    const project = tempDir();
+    writeJson(project, "package.json", { name: "fixture", version: "1.0.0" });
+    const home = tempDir();
+    const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts", "mcp", "--no-cache", "-p", project], {
+      cwd: root,
+      env: { ...process.env, XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home, NO_COLOR: "1" },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stderr.on("data", (d) => (stderr += d));
+    const answered = new Promise<void>((resolve) =>
+      child.stdout.on("data", (d) => {
+        stdout += d;
+        if (/"id":2\b/.test(stdout)) resolve();
+      }),
+    );
+    const send = (msg: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
+    send({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+    send({ method: "notifications/initialized" });
+    send({ id: 2, method: "tools/call", params: { name: "preview_fix", arguments: { project: "fixture" } } });
+    await answered;
+    child.kill();
+    const lines = stdout.split("\n").filter((l) => l.trim());
+    for (const line of lines) assert.doesNotThrow(() => JSON.parse(line), `not MCP on stdout: ${line.slice(0, 120)}`);
+    const reply = JSON.parse(lines.find((l) => /"id":2\b/.test(l)) ?? "{}");
+    assert.equal(reply.result.structuredContent.dryRun, true);
+    assert.match(stderr, /Dry run/);
   });
 });
 

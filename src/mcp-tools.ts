@@ -1,9 +1,12 @@
 /**
  * The tools `fujin mcp` offers.
  *
- * None of them changes a project. The fix pipeline (run, push, merge,
- * release) is left out on purpose: it commits, pushes and tags, and that
- * should stay something a person starts from the CLI.
+ * TOOLS only read and audit. FIX_TOOLS run the fix pipeline, the same
+ * runPipeline `fujin run` drives: preview_fix as a dry run, apply_fix for
+ * real, one project at a time. apply_fix stops at a local fix branch and
+ * commit. Pushing, merging and releasing stay something a person starts from
+ * the CLI, whatever the config says, and `fujin mcp --read-only` leaves
+ * FIX_TOOLS out altogether.
  */
 
 export interface ToolDef {
@@ -115,5 +118,40 @@ export const TOOLS: ToolDef[] = [
       "Take a folder off the watch list. Only the list changes; the folder and its projects are left alone.",
     inputSchema: { type: "object", properties: { path: folder }, required: ["path"], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+];
+
+const severity = {
+  type: "string",
+  enum: ["critical", "high", "moderate", "low", "info"],
+  description: "Lowest severity to fix. Default: severityThreshold from fujin's config (high unless set).",
+};
+
+export const FIX_TOOLS: ToolDef[] = [
+  {
+    name: "preview_fix",
+    title: "Preview a fix",
+    description:
+      "A dry run of fujin's fix pipeline for one project (`fujin run --dry-run`): audit, then say what the fix would do or why it would be skipped, with no file, dependency or branch changed. For advisories whose only fix is a new major it also retrieves release notes, the packages that hold the upgrade back and where they call it (majorUpgrades). Takes up to a few minutes; progress is reported as it goes.",
+    inputSchema: {
+      type: "object",
+      properties: { project, severity },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "apply_fix",
+    title: "Apply a fix",
+    description:
+      "Run fujin's fix pipeline for one project, as `fujin run` does: audit, branch off (audit-fix/<date>), apply the package manager's audit fix inside the release-age cooldown, reinstall, verify the build and revert if the fix broke it, then commit on the fix branch and switch back. Never pushes, merges or releases. A project with uncommitted changes is skipped rather than stashed. Installs and builds can take several minutes; progress is reported as it goes. Run preview_fix first and tell the user what it will change.",
+    inputSchema: {
+      type: "object",
+      properties: { project, severity },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
 ];
