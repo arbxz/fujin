@@ -149,6 +149,17 @@ export class Workspace {
   }
 
   /**
+   * What the pipeline needs to run on one project, as a copy: the pipeline
+   * adopts a different package manager when a branch switch finds one, and
+   * that must not leak into what the dashboard shows.
+   */
+  projectInfo(id: string): ProjectInfo {
+    const project = this.byId.get(id);
+    if (!project) throw new WorkspaceError(404, "Unknown project");
+    return { ...project };
+  }
+
+  /**
    * A project by id, path or package name. A name two projects share is
    * refused with both paths, so the caller can say which it meant.
    */

@@ -1,4 +1,5 @@
 import consola from "consola";
+import { Console } from "node:console";
 import { createRequire } from "node:module";
 import path from "node:path";
 import {
@@ -299,16 +300,19 @@ export async function cliMode() {
 
   discoveryOptions(program.command("mcp"))
     .description(
-      "Serve the dashboard's data to an assistant over MCP (stdio); read and audit only",
+      "Serve fujin to an assistant over MCP (stdio): status, audits, and fixes on a local branch",
     )
     .option("--no-cache", "Do not keep audit results between runs")
+    .option("--read-only", "Leave out preview_fix and apply_fix: read and audit only")
     .action(async (opts) => {
       // stdout carries the MCP stream: anything for a person goes to stderr,
-      // which clients keep in their MCP log.
+      // which clients keep in their MCP log. The pipeline's summary is printed
+      // with console.log, so console goes there too.
       consola.options.stdout = process.stderr;
+      Object.assign(console, new Console({ stdout: process.stderr, stderr: process.stderr }));
       const config = await buildConfig(opts);
       const projects = await getProjects(config, opts);
-      const [{ Workspace }, { createMcpServer }, { StdioServerTransport }] = await Promise.all([
+      const [{ Workspace }, { createMcpServer, shutdown }, { StdioServerTransport }] = await Promise.all([
         import("./workspace.js"),
         import("./mcp-server.js"),
         import("@modelcontextprotocol/sdk/server/stdio.js"),
@@ -318,8 +322,8 @@ export async function cliMode() {
         config,
         ...(opts.cache === false ? { cachePath: null } : {}),
       });
-      const server = createMcpServer(ws, version);
-      const stop = () => void server.close().finally(() => process.exit(0));
+      const server = createMcpServer(ws, version, { readOnly: opts.readOnly === true });
+      const stop = shutdown(() => server.close(), (code) => process.exit(code));
       server.onclose = stop;
       process.stdin.once("close", stop);
       process.once("SIGINT", stop).once("SIGTERM", stop);
