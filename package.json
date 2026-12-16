@@ -1,6 +1,6 @@
 {
   "name": "fujin",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Periodically audit, fix, and verify npm/pnpm/yarn projects",
   "type": "module",
   "engines": {
