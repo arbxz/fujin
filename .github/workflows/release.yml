@@ -1,0 +1,135 @@
+# Release: pushing a vX.Y.Z tag that is on main publishes fujin on GitHub
+# Releases. The CLI as a tarball (npm install -g <url>) and the desktop app for
+# macOS (Apple silicon and Intel), Windows and Linux. The notes are the tag's
+# section of CHANGELOG.md.
+#
+# The release stays a draft until every build has uploaded, so a failed build
+# never leaves a half-filled release public. Re-running the failed jobs
+# finishes it.
+#
+# `fujin release` treats this file as the repository's release system: it
+# bumps the five version files, tags vX.Y.Z and pushes, and this publishes.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: The tag is on main
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+      - name: The tag matches the version files, and the notes
+        run: node scripts/release-notes.mjs --tag "$GITHUB_REF_NAME" > release-notes.md
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.10.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run test
+      - run: pnpm run build
+      - name: Pack the CLI
+        run: |
+          pnpm pack
+          mkdir -p /tmp/fujin-cli && npm install --global --prefix /tmp/fujin-cli ./fujin-*.tgz
+          /tmp/fujin-cli/bin/fujin --version
+      - name: Draft the release
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          prerelease=""
+          case "$version" in *-*) prerelease="--prerelease" ;; esac
+          # Look the release up by listing: a draft has no release under
+          # releases/tags/<tag>, so `gh release view` would miss one left by
+          # an earlier attempt and a re-run would draft a second.
+          find_id() { gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$GITHUB_REF_NAME\")][0].id // empty"; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft $prerelease \
+              --title "fujin $version" --notes-file release-notes.md --verify-tag
+            id=$(find_id)
+          fi
+          gh release upload "$GITHUB_REF_NAME" fujin-*.tgz --clobber
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: prepare
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: --target aarch64-apple-darwin
+          - platform: macos-latest
+            args: --target x86_64-apple-darwin
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: ${{ matrix.args }}
+      - name: Linux libraries for Tauri
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.10.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Bundle the CLI into the app
+        run: pnpm run bundle
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          args: ${{ matrix.args }}
+
+  publish:
+    needs: [prepare, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

@@ -42,7 +42,35 @@ everything you set up carries over:
 - **Dry Run** — See exactly what would happen without changing anything
 - **Interrupt-safe** — Ctrl+C unwinds the branch, stash and backups instead of abandoning them
 
+## Install
+
+Each [release](https://github.com/arbxz/fujin/releases) has the CLI as a
+tarball and the desktop app for macOS, Windows and Linux. Its notes come from
+[CHANGELOG.md](CHANGELOG.md).
+
+```bash
+# The CLI, from the release's tarball (needs Node 22.18 or newer)
+npm install -g https://github.com/arbxz/fujin/releases/download/v2.1.1/fujin-2.1.1.tgz
+fujin --version
+```
+
+The `fujin` name on npm belongs to another package, so fujin is not
+installed from the npm registry. The desktop builds have no developer
+certificate yet. The macOS app is ad-hoc signed, so the first time it opens,
+macOS asks you to allow it under **System Settings**, **Privacy & Security**.
+On Windows, SmartScreen asks once.
+
+To cut a release, raise the version in the five version files (see
+[CLAUDE.md](CLAUDE.md)), add its section to the changelog, merge to `main`,
+then push the tag: `git tag v2.1.1 && git push origin v2.1.1`.
+[`release.yml`](.github/workflows/release.yml) checks the tag against the
+version files, runs the checks, builds everything, and publishes the release
+once every build has uploaded. `fujin release` on this repository does the
+bump and the tag itself.
+
 ## Quick Start
+
+From a clone:
 
 ```bash
 # Install dependencies
