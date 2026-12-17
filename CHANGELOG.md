@@ -5,6 +5,23 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.2.1] - 2026-12-17
+
+### Fixed
+
+- Security: semver is now 7.8.6 (GHSA-rfgr-cjwv-66j6), and the Lighthouse
+  tooling moves to `@lhci/cli` 0.17, which no longer pulls in glob 7
+  (GHSA-c6wh-w8c3-cv3g).
+- Upgrade research now follows a held-back package up to the dependency your
+  project actually lists. For glob 7 it used to say "upgrade rimraf", which
+  isn't a dependency of the project; it now says "upgrade `@lhci/cli` to
+  0.17.0", two levels up, where the fix really is.
+- When a fix keeps an override within one major, fujin now flags any older
+  major of the same package that stays vulnerable, and researches an upgrade
+  for it.
+- A fix is no longer reported as raising the Node requirement when the
+  project already needed that version. fujin says so in an info line instead.
+
 ## [2.2.0] - 2026-12-17
 
 ### Changed
@@ -57,5 +74,6 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.2.1]: https://github.com/arbxz/fujin/releases/tag/v2.2.1
 [2.2.0]: https://github.com/arbxz/fujin/releases/tag/v2.2.0
 [2.1.1]: https://github.com/arbxz/fujin/releases/tag/v2.1.1
