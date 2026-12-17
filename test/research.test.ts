@@ -13,8 +13,11 @@ import {
   scanInstalled,
   type ResearchIO,
 } from "../src/research.js";
-import type { ProjectReport, Vulnerability } from "../src/types.js";
-import { emptySeverityMap } from "../src/types.js";
+import {
+  emptySeverityMap,
+  type ProjectReport,
+  type Vulnerability,
+} from "@arbxz/repo-core";
 import {
   cleanupTempDirs,
   projectInfo,

@@ -24,7 +24,7 @@ import {
 import { runPipeline } from "./pipeline.js";
 import { confirm, promptBranchSelection } from "./prompt.js";
 import { scheduleTask } from "./scheduler.js";
-import { SEVERITIES } from "./types.js";
+import { logToStderr, SEVERITIES } from "@arbxz/repo-core";
 
 const require = createRequire(import.meta.url);
 const { version = "0.0.0" } = require("../package.json") as { version?: string };
@@ -309,11 +309,14 @@ export async function cliMode() {
       // which clients keep in their MCP log. The pipeline's summary is printed
       // with console.log, so console goes there too.
       consola.options.stdout = process.stderr;
+      // repo-core logs through consola too; this keeps it off stdout even if
+      // a future install gives it a consola of its own.
+      logToStderr();
       Object.assign(console, new Console({ stdout: process.stderr, stderr: process.stderr }));
       const config = await buildConfig(opts);
       const projects = await getProjects(config, opts);
       const [{ Workspace }, { createMcpServer, shutdown }, { StdioServerTransport }] = await Promise.all([
-        import("./workspace.js"),
+        import("@arbxz/repo-core"),
         import("./mcp-server.js"),
         import("@modelcontextprotocol/sdk/server/stdio.js"),
       ]);

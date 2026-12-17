@@ -657,6 +657,26 @@ fujin from. `--report` is still read from the current folder.
 The repository is a pnpm workspace. The CLI is the root package (the one that
 is published); `apps/desktop` is the Tauri app built on it.
 
+### Shared code: `@arbxz/repo-core`
+
+Project discovery, git status, CI lookup, the audit runners and parsers, ignore
+rules, the workspace cache behind `fujin ui` and `fujin mcp`, and the shared
+types (`FujinConfig`, `ProjectInfo`, …) come from the npm package
+[`@arbxz/repo-core`](https://www.npmjs.com/package/@arbxz/repo-core). Kodo,
+arbxz's local project tracker, uses the same package, so a fix lands in both.
+
+| Where | What |
+|---|---|
+| `@arbxz/repo-core` | `discoverProjects`, `findGitRoot`, `groupByRepository`; `collectGitStatus`, `collectCi`; `runAudit` and the npm/pnpm/yarn/Berry parsers; ignore rules; `Workspace`; `Semaphore`, `mapWithLimit`, `writeFileAtomic`; `redactGitError`, `parseGitHubRepo`; the shared types and `DEFAULT_CONFIG` |
+| `src/` here | the CLI, config loading, the fix → verify → commit pipeline, git writes (stash, branch, commit, push, merge), releases, overrides, upgrade research, cooldown, the dashboard server and the MCP server |
+
+The package's source is `packages/repo-core` in the Kodo repository, with its
+tests. To change shared behaviour: fix it there with a test, publish a new
+version (a `repo-core-vX.Y.Z` tag), then raise the version here. `fujin`
+re-exports `redactGitError`, `parseGitHubRepo`, `groupByRepository` and
+`DEFAULT_MIN_RELEASE_AGE_DAYS` from their old modules, so imports inside fujin
+did not have to move.
+
 ```bash
 pnpm install
 pnpm run typecheck   # type-checks src/ and test/
@@ -668,23 +688,21 @@ pnpm run build
 ### Tests
 
 The suite covers the parts of fujin that can damage a repository or
-misreport a result:
+misreport a result. Discovery, audit parsing, ignore rules, status, the
+workspace cache and the semaphore are tested with their code in
+`@arbxz/repo-core`.
 
 | File                     | Covers                                                                 |
 | ------------------------ | ---------------------------------------------------------------------- |
 | `test/git.test.ts`       | Stash ownership, scoped reverts, scoped staging, merge/push separation |
 | `test/config.test.ts`    | Config validation, report paths, git-flag normalization, timeouts      |
-| `test/discover.test.ts`  | Workspace discovery, git-root detection, depth semantics, grouping     |
-| `test/audit.test.ts`     | npm/pnpm/yarn/Berry parsing, breaking-fix accounting, audit failures   |
 | `test/fix.test.ts`       | Fix eligibility rules, backup and restore of touched files             |
 | `test/report.test.ts`    | Reverted-run accounting, `--fail-on`, HTML escaping and linking        |
-| `test/ignore.test.ts`    | Advisory matching, expiry, recounting, ignore-rule validation          |
 | `test/pipeline.test.ts`  | Repository-relative staging paths                                      |
 | `test/cleanup.test.ts`   | Interrupt unwind ordering, failure isolation, the time budget          |
 | `test/scheduler.test.ts` | Overlap prevention, cadence descriptions                               |
 | `test/sonar.test.ts`     | Rule severity classification                                           |
 | `test/overrides.test.ts` | Override drift detection, scoped-name parsing                          |
-| `test/semaphore.test.ts` | Concurrency limits, result ordering, slot release on failure           |
 
 The git tests run against throwaway repositories created under the OS temp
 directory, with local `user.name`, `user.email` and `core.autocrlf` so results

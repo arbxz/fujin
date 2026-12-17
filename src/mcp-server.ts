@@ -10,17 +10,19 @@ import consola, { type ConsolaReporter } from "consola";
 import { runPendingCleanups } from "./cleanup.js";
 import { canAttemptFix } from "./fix.js";
 import { runPipeline } from "./pipeline.js";
-import { mapWithLimit } from "./semaphore.js";
-import { FIX_TOOLS, TOOLS, type ToolDef } from "./mcp-tools.js";
 import {
-  isSeverity,
-  SEVERITIES,
+  type Decorated,
   type FujinConfig,
+  isSeverity,
+  mapWithLimit,
   type ProjectInfo,
   type ProjectReport,
+  SEVERITIES,
   type Severity,
-} from "./types.js";
-import { WorkspaceError, type Decorated, type Workspace } from "./workspace.js";
+  type Workspace,
+  WorkspaceError,
+} from "@arbxz/repo-core";
+import { FIX_TOOLS, TOOLS, type ToolDef } from "./mcp-tools.js";
 
 /**
  * `fujin mcp`: the MCP server an assistant (Claude Desktop, Claude Code,

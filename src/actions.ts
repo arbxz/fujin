@@ -12,7 +12,7 @@ import {
   DEFAULT_CONFIG,
   type FujinConfig,
   type ProjectInfo,
-} from "./types.js";
+} from "@arbxz/repo-core";
 
 /**
  * Operations shared by the flag-driven CLI and the interactive wizard.

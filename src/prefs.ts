@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { defaultMonitoredPath } from "./monitored.js";
-import { writeFileAtomic } from "./write-file.js";
+import {
+  defaultMonitoredPath,
+  writeFileAtomic,
+} from "@arbxz/repo-core";
 
 /**
  * The dashboard's own settings. Kept on disk rather than in the page's

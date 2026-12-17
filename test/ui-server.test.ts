@@ -5,7 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowedHost, defaultCachePath, startUiServer, UI_DIR, type Collectors, type UiServer } from "../src/ui-server.js";
-import { projectId, type ProjectStatus } from "../src/status.js";
+import { projectId, type ProjectStatus } from "@arbxz/repo-core";
 import { fakes, projects } from "./helpers/status-fakes.js";
 import {
   cleanupTempDirs,

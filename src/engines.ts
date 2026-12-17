@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import consola from "consola";
-import type { PackageManager, ProjectInfo } from "./types.js";
+import type { PackageManager, ProjectInfo } from "@arbxz/repo-core";
 
 /**
  * Whether a fix quietly raised the Node version the project needs.

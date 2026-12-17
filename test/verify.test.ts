@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { onlyFailsWhereBaselineDid } from "../src/pipeline.js";
 import { verifyCommands } from "../src/verify.js";
-import type { BuildResult, ProjectInfo } from "../src/types.js";
+import type { BuildResult, ProjectInfo } from "@arbxz/repo-core";
 
 const project = (packageManager: ProjectInfo["packageManager"]): ProjectInfo => ({
   name: "p",

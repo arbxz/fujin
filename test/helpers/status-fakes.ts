@@ -1,7 +1,11 @@
 import path from "node:path";
-import { projectId, type ProjectStatus } from "../../src/status.js";
-import type { AuditResult, ProjectInfo } from "../../src/types.js";
-import type { Collectors } from "../../src/workspace.js";
+import {
+  type AuditResult,
+  type Collectors,
+  projectId,
+  type ProjectInfo,
+  type ProjectStatus,
+} from "@arbxz/repo-core";
 
 // Stand-ins for the git, audit and CI collectors, shared by the dashboard,
 // workspace and MCP tests.

@@ -5,6 +5,16 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [Unreleased]
+
+### Changed
+
+- Discovery, git status, CI lookup, audits, ignore rules, the workspace cache
+  and the shared types now come from the npm package `@arbxz/repo-core`
+  instead of copies in `src/`. Kodo uses the same package, so fixes there
+  reach both. Behaviour is unchanged: the moved code is fujin 2.1.1's, and its
+  tests moved with it. See "Shared code" in the README.
+
 ## [2.1.1] - Unreleased
 
 The first release of fujin; 2.0.0 and 2.1.0 were never published. It is

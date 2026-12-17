@@ -16,7 +16,7 @@ import {
   emptySeverityMap,
   type ProjectReport,
   type Severity,
-} from "../src/types.js";
+} from "@arbxz/repo-core";
 import {
   cleanupTempDirs,
   projectInfo,

@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isMap, parse, parseDocument, type Document } from "yaml";
-import type { ProjectInfo } from "./types.js";
+import type { ProjectInfo } from "@arbxz/repo-core";
 
 /**
  * Where a project keeps its dependency overrides, and how to rewrite them

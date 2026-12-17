@@ -1,7 +1,7 @@
 import consola from "consola";
 import semver from "semver";
 import { locateOverrides } from "./override-store.js";
-import type { AuditResult, ProjectInfo } from "./types.js";
+import type { AuditResult, ProjectInfo } from "@arbxz/repo-core";
 
 export { detectIndent } from "./override-store.js";
 

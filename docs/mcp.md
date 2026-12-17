@@ -10,7 +10,7 @@ fixes through the same pipeline as `fujin run`.
 The dashboard's work happens in Node, not in the page, so `fujin mcp` does
 the same work itself. It doesn't need the dashboard open or paired.
 
-Both front ends sit on `src/workspace.ts`, and both share two files:
+Both front ends sit on `Workspace` from `@arbxz/repo-core`, and both share two files:
 
 - `~/.cache/fujin/ui.json` (`%LOCALAPPDATA%\fujin\ui.json` on
   Windows): audit and CI results. Each entry carries a

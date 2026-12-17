@@ -2,7 +2,18 @@ import { execa } from "execa";
 import fs from "node:fs/promises";
 import path from "node:path";
 import consola from "consola";
-import { runAudit } from "./audit.js";
+import {
+  type AuditResult,
+  BACKUP_SUFFIX,
+  FIXABLE_PACKAGE_MANAGERS,
+  type FixResult,
+  type FujinConfig,
+  type ProjectInfo,
+  runAudit,
+  type Severity,
+  SEVERITY_ORDER,
+  timeoutMs,
+} from "@arbxz/repo-core";
 import { boundProjectOverrides, readProjectOverrides } from "./overrides.js";
 import { keepYamlComments, parseJson, PNPM_WORKSPACE } from "./override-store.js";
 import {
@@ -12,17 +23,6 @@ import {
 } from "./cooldown.js";
 import { checkNodeEngines, formatFloor } from "./engines.js";
 import { settleOnOlderReleases } from "./settle.js";
-import {
-  BACKUP_SUFFIX,
-  FIXABLE_PACKAGE_MANAGERS,
-  SEVERITY_ORDER,
-  timeoutMs,
-  type AuditResult,
-  type FujinConfig,
-  type FixResult,
-  type ProjectInfo,
-  type Severity,
-} from "./types.js";
 
 
 

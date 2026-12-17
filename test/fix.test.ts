@@ -15,7 +15,7 @@ import {
   type AuditResult,
   type Severity,
   type Vulnerability,
-} from "../src/types.js";
+} from "@arbxz/repo-core";
 import {
   cleanupTempDirs,
   fileExists,

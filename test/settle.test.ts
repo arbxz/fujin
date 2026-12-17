@@ -11,7 +11,7 @@ import {
   sameLine,
   settleOnOlderReleases,
 } from "../src/settle.js";
-import { DEFAULT_CONFIG, type ProjectInfo } from "../src/types.js";
+import { DEFAULT_CONFIG, type ProjectInfo } from "@arbxz/repo-core";
 import { silenceLogs } from "./helpers/repo.js";
 
 silenceLogs();

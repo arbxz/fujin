@@ -1,5 +1,5 @@
 import consola from "consola";
-import type { FujinConfig, ProjectInfo } from "./types.js";
+import type { FujinConfig, ProjectInfo } from "@arbxz/repo-core";
 
 const COMMON_BRANCHES = ["main", "master", "develop", "production"];
 

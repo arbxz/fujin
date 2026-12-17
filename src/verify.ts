@@ -2,7 +2,7 @@ import { execa } from "execa";
 import fs from "node:fs/promises";
 import path from "node:path";
 import consola from "consola";
-import { timeoutMs, type BuildResult, type FujinConfig, type ProjectInfo } from "./types.js";
+import { timeoutMs, type BuildResult, type FujinConfig, type ProjectInfo } from "@arbxz/repo-core";
 
 const MAX_OUTPUT_BYTES = 2000;
 /** How much of a failing build's output to echo to the console. */

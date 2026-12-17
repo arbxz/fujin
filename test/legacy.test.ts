@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../src/config.js";
 import { adoptLegacyFiles, legacyPath } from "../src/legacy.js";
-import { isBackupFile } from "../src/types.js";
+import { isBackupFile } from "@arbxz/repo-core";
 import { cleanupTempDirs, readFile, silenceLogs, tempDir, writeJson } from "./helpers/repo.js";
 
 silenceLogs();

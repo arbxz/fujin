@@ -1,8 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { defaultMonitoredPath } from "./monitored.js";
+import {
+  defaultCachePath,
+  defaultMonitoredPath,
+} from "@arbxz/repo-core";
 import { defaultPrefsPath } from "./prefs.js";
-import { defaultCachePath } from "./workspace.js";
 
 /**
  * fujin was called depstorm until 2.0.0. Its data folders were named after

@@ -4,13 +4,14 @@ import consola from "consola";
 import { execa } from "execa";
 import semver from "semver";
 import { readSelector } from "./overrides.js";
-import type {
-  FujinConfig,
-  ProjectReport,
-  UpgradeResearch,
-  UpgradeDependent,
-} from "./types.js";
-import { timeoutMs } from "./types.js";
+import {
+  type FujinConfig,
+  parseGitHubRepo,
+  type ProjectReport,
+  timeoutMs,
+  type UpgradeDependent,
+  type UpgradeResearch,
+} from "@arbxz/repo-core";
 
 /**
  * Research the advisories whose only fix is a newer major.
@@ -319,11 +320,8 @@ export async function findCallSites(
 
 // ─── Release notes ────────────────────────────────────────────────────────
 
-/** "git+https://github.com/isaacs/node-tar.git" → isaacs/node-tar */
-export function parseGitHubRepo(url: string): { owner: string; repo: string } | null {
-  const m = /github\.com[/:]([^/\s]+)\/([^/\s#]+?)(?:\.git)?(?:[/#].*)?$/.exec(url.trim());
-  return m ? { owner: m[1], repo: m[2] } : null;
-}
+/** "git+https://github.com/isaacs/node-tar.git" → isaacs/node-tar (shared with Kodo through @arbxz/repo-core) */
+export { parseGitHubRepo };
 
 /** The version a changelog heading or a release tag names, if any. */
 export function headingVersion(text: string): string | null {

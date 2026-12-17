@@ -1,16 +1,17 @@
 import { cosmiconfig } from "cosmiconfig";
 import consola from "consola";
 import path from "node:path";
-import { expiredRules, parseIgnoreRules } from "./ignore.js";
 import {
   DEFAULT_CONFIG,
   DEFAULT_TIMEOUTS,
-  SEVERITIES,
-  isSeverity,
+  expiredRules,
   type FujinConfig,
+  isSeverity,
+  parseIgnoreRules,
+  SEVERITIES,
   type Severity,
   type TimeoutStep,
-} from "./types.js";
+} from "@arbxz/repo-core";
 
 const TIMEOUT_STEPS = Object.keys(DEFAULT_TIMEOUTS) as TimeoutStep[];
 

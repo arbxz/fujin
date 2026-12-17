@@ -6,7 +6,7 @@ import { simpleGit } from "simple-git";
 import { hasOriginRemote, redactGitError } from "./git.js";
 import { detectIndent, parseJson } from "./override-store.js";
 import { compareVersions, parseRelease } from "./settle.js";
-import { isBackupFile, type ProjectInfo } from "./types.js";
+import { isBackupFile, type ProjectInfo } from "@arbxz/repo-core";
 
 /**
  * Cutting a release after a fix lands on a release branch.

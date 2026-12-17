@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import consola from "consola";
-import type { FujinConfig, ProjectInfo } from "../../src/types.js";
-import { DEFAULT_CONFIG } from "../../src/types.js";
+import {
+  DEFAULT_CONFIG,
+  type FujinConfig,
+  type ProjectInfo,
+} from "@arbxz/repo-core";
 
 /** Keep test output readable — the modules under test log heavily */
 export function silenceLogs(): void {

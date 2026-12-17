@@ -22,6 +22,12 @@ Examples so far: the release step refusing untracked files (2026-12-03), and
 overrides forcing a new major such as tar 7 → 8 under the Sanity CLI
 (2026-12-04).
 
+Discovery, git status, CI, audits, ignore rules and the workspace cache are
+not in this repository: they come from `@arbxz/repo-core` (source in
+`packages/repo-core` of arbxz/kodo, shared with Kodo). A gap there is fixed
+there, with its test, and released; then this repo moves to the new version.
+See "Shared code" in the README.
+
 ## 2. Retrieve before deciding about a package
 
 Every decision about a package (upgrade it, override it, hold it back, ignore

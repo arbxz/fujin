@@ -7,7 +7,7 @@ import {
   type Severity,
   type SonarIssue,
   type SonarResult,
-} from "./types.js";
+} from "@arbxz/repo-core";
 
 const ESLINT_SEVERITY_MAP: Record<number, Severity> = {
   1: "moderate", // warning

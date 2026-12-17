@@ -8,7 +8,7 @@ import {
 } from "./cooldown.js";
 import { majorCeiling } from "./overrides.js";
 import { locateOverrides } from "./override-store.js";
-import type { FujinConfig, ProjectInfo } from "./types.js";
+import type { FujinConfig, ProjectInfo } from "@arbxz/repo-core";
 
 /**
  * A fallback for a fix held by the release cooldown.

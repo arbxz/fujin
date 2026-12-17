@@ -1,7 +1,7 @@
 import consola from "consola";
 import { hasQualityIssuesAtOrAbove, hasUnresolvedAtOrAbove } from "./report.js";
 import { operationalFailure } from "./report.js";
-import type { FujinConfig, ProjectReport, Severity } from "./types.js";
+import type { FujinConfig, ProjectReport, Severity } from "@arbxz/repo-core";
 
 /** Exit codes: 0 clean · 1 operational failure · 2 policy failure */
 export const EXIT_OK = 0;

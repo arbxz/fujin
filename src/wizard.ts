@@ -10,11 +10,15 @@ import {
   runPush,
 } from "./actions.js";
 import { loadConfig, normaliseGitFlags, resolveRoots } from "./config.js";
-import { discoverProjects } from "./discover.js";
+import {
+  discoverProjects,
+  type FujinConfig,
+  type ProjectInfo,
+  type Severity,
+} from "@arbxz/repo-core";
 import { runPipeline } from "./pipeline.js";
 import { confirm, promptBranchSelection, selectProjects } from "./prompt.js";
 import { scheduleTask } from "./scheduler.js";
-import type { FujinConfig, ProjectInfo, Severity } from "./types.js";
 
 /**
  * The menu-driven front end, used when fujin is run with no arguments.

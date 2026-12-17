@@ -1,12 +1,13 @@
 import { loadConfig, normaliseGitFlags, resolveRoots } from "./config.js";
-import { discoverProjects, resolveExplicitProjects } from "./discover.js";
 import {
-  SEVERITIES,
-  isSeverity,
+  discoverProjects,
   type FujinConfig,
+  isSeverity,
   type ProjectInfo,
+  resolveExplicitProjects,
+  SEVERITIES,
   type Severity,
-} from "./types.js";
+} from "@arbxz/repo-core";
 
 /** Commander option values, as parsed. */
 export type CliOptions = Record<string, unknown>;

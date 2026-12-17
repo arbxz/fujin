@@ -11,8 +11,12 @@ import { mcpLaunch } from "../src/cli.js";
 import { pendingCount, registerCleanup } from "../src/cleanup.js";
 import { createMcpServer, fixConfig, shutdown, type McpServerOptions, type PipelineRunner } from "../src/mcp-server.js";
 import { FIX_TOOLS, TOOLS } from "../src/mcp-tools.js";
-import type { FujinConfig, ProjectInfo, ProjectReport } from "../src/types.js";
-import { Workspace } from "../src/workspace.js";
+import {
+  type FujinConfig,
+  type ProjectInfo,
+  type ProjectReport,
+  Workspace,
+} from "@arbxz/repo-core";
 import { cleanupTempDirs, silenceLogs, tempDir, testConfig, writeJson } from "./helpers/repo.js";
 import { fakes, projects } from "./helpers/status-fakes.js";
 

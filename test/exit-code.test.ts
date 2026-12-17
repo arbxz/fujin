@@ -10,7 +10,7 @@ import {
   emptySeverityMap,
   type ProjectReport,
   type Severity,
-} from "../src/types.js";
+} from "@arbxz/repo-core";
 import { projectInfo, silenceLogs, testConfig } from "./helpers/repo.js";
 
 silenceLogs();

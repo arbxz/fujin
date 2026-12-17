@@ -1,7 +1,12 @@
 import { execa } from "execa";
 import consola from "consola";
-import { mapWithLimit } from "./semaphore.js";
-import type { FujinConfig, PackageManager, ProjectInfo } from "./types.js";
+import {
+  DEFAULT_MIN_RELEASE_AGE_DAYS,
+  type FujinConfig,
+  mapWithLimit,
+  type PackageManager,
+  type ProjectInfo,
+} from "@arbxz/repo-core";
 
 /**
  * A quarantine on freshly published versions.
@@ -18,8 +23,8 @@ import type { FujinConfig, PackageManager, ProjectInfo } from "./types.js";
  * advisory being fixed is already public and already in the tree.
  */
 
-/** How long a version must have existed before fujin will install it. */
-export const DEFAULT_MIN_RELEASE_AGE_DAYS = 3;
+/** How long a version must have existed before fujin will install it (kept in @arbxz/repo-core, whose DEFAULT_CONFIG uses it). */
+export { DEFAULT_MIN_RELEASE_AGE_DAYS };
 
 /** How many registry lookups to run at once. */
 const REGISTRY_CONCURRENCY = 8;

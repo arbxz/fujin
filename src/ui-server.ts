@@ -15,10 +15,15 @@ import {
   runsInApp,
 } from "./commands.js";
 import { defaultPrefsPath, isTheme, readPrefs, writePrefs } from "./prefs.js";
-import type { FujinConfig, ProjectInfo } from "./types.js";
-import { Workspace, WorkspaceError, type Collectors } from "./workspace.js";
+import {
+  type Collectors,
+  type FujinConfig,
+  type ProjectInfo,
+  Workspace,
+  WorkspaceError,
+} from "@arbxz/repo-core";
 
-export { defaultCachePath, type Collectors } from "./workspace.js";
+export { defaultCachePath, type Collectors } from "@arbxz/repo-core";
 
 /**
  * The local server behind `fujin ui`. It listens on loopback only and

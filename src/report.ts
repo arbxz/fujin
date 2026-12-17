@@ -10,7 +10,7 @@ import {
   type Severity,
   type UpgradeResearch,
   type Vulnerability,
-} from "./types.js";
+} from "@arbxz/repo-core";
 import { lowestAccepted } from "./research.js";
 
 const SEVERITY_COLORS: Record<Severity, string> = {

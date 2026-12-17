@@ -8,7 +8,7 @@ import {
   resolveReportBase,
   resolveRoots,
 } from "../src/config.js";
-import { DEFAULT_CONFIG, DEFAULT_TIMEOUTS, timeoutMs } from "../src/types.js";
+import { DEFAULT_CONFIG, DEFAULT_TIMEOUTS, timeoutMs } from "@arbxz/repo-core";
 import { cleanupTempDirs, silenceLogs, tempDir, testConfig, writeJson } from "./helpers/repo.js";
 
 silenceLogs();

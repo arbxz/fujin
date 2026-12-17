@@ -1,11 +1,12 @@
 import { simpleGit, type SimpleGit } from "simple-git";
 import consola from "consola";
-import { isBackupFile } from "./types.js";
-import type {
-  ProjectInfo,
-  RestoreStashResult,
-  FujinConfig,
-} from "./types.js";
+import {
+  type FujinConfig,
+  isBackupFile,
+  type ProjectInfo,
+  redactGitError,
+  type RestoreStashResult,
+} from "@arbxz/repo-core";
 
 export type { RestoreStashResult };
 
@@ -13,17 +14,8 @@ function getGit(project: ProjectInfo): SimpleGit {
   return simpleGit(project.path);
 }
 
-/**
- * Git errors embed the command line, which for token-in-URL remotes means the
- * credential ends up in logs and reports. Strip anything that looks like one.
- */
-export function redactGitError(value: unknown): string {
-  const raw = value instanceof Error ? value.message : String(value);
-  return raw
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi, "$1***:***@")
-    .replace(/\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}/g, "$1***")
-    .replace(/\b(glpat-)[A-Za-z0-9_-]{10,}/g, "$1***");
-}
+// Shared with Kodo through @arbxz/repo-core.
+export { redactGitError };
 
 /** Whether the repository has an origin to pull from and push to. */
 export async function hasOriginRemote(git: SimpleGit): Promise<boolean> {

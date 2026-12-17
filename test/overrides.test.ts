@@ -16,7 +16,7 @@ import {
   readSelector,
   servesOnlyIgnored,
 } from "../src/overrides.js";
-import type { Vulnerability } from "../src/types.js";
+import type { Vulnerability } from "@arbxz/repo-core";
 import {
   projectInfo,
   readFile,
