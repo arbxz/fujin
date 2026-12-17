@@ -187,6 +187,11 @@ export interface EngineCheck {
   declared: { source: string; floor: NodeFloor } | null;
   /** True when the project declares nothing, or declares something too low */
   unsatisfied: boolean;
+  /**
+   * False when the tree before the fix already needed as much: the gap is
+   * real, but the fix did not open it. Unknown (true) without the old lockfile.
+   */
+  raisedByFix: boolean;
 }
 
 /**
@@ -199,6 +204,7 @@ export interface EngineCheck {
 export async function checkNodeEngines(
   project: ProjectInfo,
   lockRaw: string,
+  lockBeforeRaw?: string,
 ): Promise<EngineCheck | null> {
   const required = strictestRequirement(
     parseEngineRequirements(lockRaw, project.packageManager),
@@ -208,7 +214,19 @@ export async function checkNodeEngines(
   const declared = await declaredNode(project.path);
   const unsatisfied = !declared || higher(required, declared.floor);
 
-  if (unsatisfied) {
+  // fujin, 2026-12-17: @lhci/cli 0.16.1 needed Node 22.19 before the semver
+  // fix too, yet the fix was reported as raising the requirement.
+  const before =
+    lockBeforeRaw === undefined
+      ? null
+      : strictestRequirement(parseEngineRequirements(lockBeforeRaw, project.packageManager));
+  const raisedByFix = lockBeforeRaw === undefined || !before || higher(required, before);
+
+  if (unsatisfied && !raisedByFix) {
+    consola.info(
+      `${project.name}: The tree already needed Node >= ${formatFloor(required)} before this fix (${required.source} declares "${required.range}"), more than the project declares${declared ? ` (${declared.source})` : ""}. The fix did not change that.`,
+    );
+  } else if (unsatisfied) {
     const need = formatFloor(required);
     consola.warn(
       declared
@@ -217,5 +235,5 @@ export async function checkNodeEngines(
     );
   }
 
-  return { required, declared, unsatisfied };
+  return { required, declared, unsatisfied, raisedByFix };
 }

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  checkNodeEngines,
   formatFloor,
   lowestNodeFloor,
   parseEngineRequirements,
@@ -97,5 +98,42 @@ describe("parseEngineRequirements for npm", () => {
 
   it("survives unparseable input", () => {
     assert.deepEqual(parseEngineRequirements("{", "npm"), []);
+  });
+});
+
+describe("checkNodeEngines", () => {
+  const lockNeeding = (range: string) =>
+    `lockfileVersion: '9'\n\npackages:\n\n  '@lhci/cli@0.16.1':\n    resolution: {integrity: sha512-a==}\n    engines: {node: '${range}'}\n`;
+
+  async function project(enginesNode: string) {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "fujin-engines-"));
+    await fs.writeFile(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: "app", engines: { node: enginesNode } }),
+    );
+    return { name: "app", path: dir, packageManager: "pnpm" as const, hasGit: false };
+  }
+
+  it("does not blame the fix for a requirement the tree already had", async () => {
+    // fujin, 2026-12-17: the semver fix was reported as "Node requirement
+    // raised" by @lhci/cli 0.16.1 (>=22.19.0), which was in the tree before.
+    const lock = lockNeeding(">=22.19.0");
+    const check = await checkNodeEngines(await project(">=22.18"), lock, lock);
+    assert.ok(check);
+    assert.equal(check.unsatisfied, true);
+    assert.equal(check.raisedByFix, false);
+  });
+
+  it("blames the fix when the requirement went up with it", async () => {
+    const check = await checkNodeEngines(
+      await project(">=22.18"),
+      lockNeeding(">=22.19.0"),
+      lockNeeding(">=20.0.0"),
+    );
+    assert.ok(check);
+    assert.equal(check.raisedByFix, true);
   });
 });

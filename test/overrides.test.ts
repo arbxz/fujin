@@ -272,6 +272,19 @@ describe("boundOverrides with fresh entries", () => {
     assert.deepEqual(needsMajor, ['tar@<8.0.0: ">=8.0.0"']);
   });
 
+  it("reports the entry it narrowed, whose older major keeps the advisory", () => {
+    // fujin, 2026-12-17: the fix wrote "glob@<=14.0.5": ">=14.0.6" for
+    // GHSA-c6wh-w8c3-cv3g. Narrowing it to glob 14 was right, but glob 7.2.3
+    // under rimraf 3 stayed vulnerable and nothing asked for an upgrade.
+    const { bounded, narrowed, needsMajor } = boundOverrides(
+      { "glob@<=14.0.5": ">=14.0.6" },
+      () => true,
+    );
+    assert.deepEqual(bounded, { "glob@>=14.0.0 <=14.0.5": ">=14.0.6 <15.0.0" });
+    assert.deepEqual(narrowed, ['glob@<=14.0.5: ">=14.0.6"']);
+    assert.deepEqual(needsMajor, []);
+  });
+
   it("keeps one entry when two narrow to the same key", () => {
     const { bounded } = boundOverrides(
       { "pkg@<2.0.1": ">=2.0.1", "pkg@>=2.0.0 <2.0.1": ">=2.0.1" },

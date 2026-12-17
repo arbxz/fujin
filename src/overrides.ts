@@ -375,12 +375,18 @@ export function boundOverrides(
   bounded: Record<string, unknown>;
   changed: string[];
   needsMajor: string[];
+  /**
+   * Entries the fix wrote whose key was narrowed to the remedy's major, as
+   * they were written. Copies on an older major keep the advisory.
+   */
+  narrowed: string[];
   raised: string[];
   ignored: string[];
 } {
   const bounded: Record<string, unknown> = {};
   const changed: string[] = [];
   const needsMajor: string[] = [];
+  const narrowed: string[] = [];
   const raised: string[] = [];
   const ignored: string[] = [];
   const fresh: [string, string][] = [];
@@ -403,7 +409,10 @@ export function boundOverrides(
         needsMajor.push(`${key}: "${value}"`);
         continue;
       }
-      if (confined) finalKey = confined.key;
+      if (confined) {
+        finalKey = confined.key;
+        narrowed.push(`${key}: "${value}"`);
+      }
     }
 
     const next = boundOverrideValue(value);
@@ -433,7 +442,7 @@ export function boundOverrides(
     raised.push(`${key}: "${value}" -> "${next}"`);
   }
 
-  return { bounded, changed, needsMajor, raised, ignored };
+  return { bounded, changed, needsMajor, narrowed, raised, ignored };
 }
 
 /** A copy of a project's override block, or undefined when it has none. */
@@ -455,20 +464,27 @@ export async function readProjectOverrides(
  * in it, or changed since, are the fix's own and are also kept within their
  * remedy's major. Without it, nothing is rekeyed or dropped.
  *
- * Returns what it tightened, and the entries it dropped because their only
- * remedy is a semver-major upgrade.
+ * Returns what it tightened, the entries it dropped because their only
+ * remedy is a semver-major upgrade, and the entries it narrowed to that
+ * remedy's major.
  */
 export async function boundProjectOverrides(
   project: ProjectInfo,
   before?: Record<string, unknown>,
   audit?: Pick<AuditResult, "vulnerabilities" | "ignored">,
-): Promise<{ changed: string[]; needsMajor: string[]; raised: string[]; ignored: string[] }> {
-  const none = { changed: [], needsMajor: [], raised: [], ignored: [] };
+): Promise<{
+  changed: string[];
+  needsMajor: string[];
+  narrowed: string[];
+  raised: string[];
+  ignored: string[];
+}> {
+  const none = { changed: [], needsMajor: [], narrowed: [], raised: [], ignored: [] };
   // package.json, or pnpm-workspace.yaml where pnpm 10 keeps them
   const location = await locateOverrides(project);
   if (!location?.overrides) return none;
 
-  const { bounded, changed, needsMajor, raised, ignored } = boundOverrides(
+  const { bounded, changed, needsMajor, narrowed, raised, ignored } = boundOverrides(
     location.overrides,
     before ? (key, value) => before[key] !== value : undefined,
     { ignored: audit ? (key) => servesOnlyIgnored(key, audit) : undefined },
@@ -514,5 +530,5 @@ export async function boundProjectOverrides(
     );
   }
 
-  return { changed, needsMajor, raised, ignored };
+  return { changed, needsMajor, narrowed, raised, ignored };
 }

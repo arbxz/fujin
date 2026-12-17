@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import consola from "consola";
 import { runAudit } from "./audit.js";
-import { boundProjectOverrides, readProjectOverrides } from "./overrides.js";
+import { boundProjectOverrides, overridePackageName, readProjectOverrides } from "./overrides.js";
 import { keepYamlComments, parseJson, PNPM_WORKSPACE } from "./override-store.js";
 import {
   checkReleaseCooldown,
@@ -583,11 +583,30 @@ export async function applyFix(
 
     // Build verification runs on the local Node, so it cannot notice that the
     // fix raised the Node floor above what the deploy target provides.
-    const engines = await checkNodeEngines(project, await readOrEmpty(lockfile));
+    const engines = await checkNodeEngines(project, await readOrEmpty(lockfile), lockBefore);
     const raisedNodeFloor =
-      engines?.unsatisfied === true
+      engines?.unsatisfied === true && engines.raisedByFix
         ? `needs Node >= ${formatFloor(engines.required)} (${engines.required.source})`
         : undefined;
+
+    // fujin, 2026-12-17: "glob@<=14.0.5" was narrowed to glob 14, which left
+    // glob 7.2.3 under rimraf 3 on the advisory with nothing asking for an
+    // upgrade. A narrowed entry whose package the re-audit still flags joins
+    // the dropped ones, so the report and the upgrade research cover it.
+    const stillFlagged = new Set(
+      after.vulnerabilities.filter((v) => !v.inheritedFrom).map((v) => v.name),
+    );
+    const leftOnOlderMajor = bounding.narrowed.filter((entry) =>
+      stillFlagged.has(overridePackageName(entry.slice(0, entry.indexOf(": ")))),
+    );
+    if (leftOnOlderMajor.length > 0) {
+      consola.warn(
+        `${project.name}: ${String(leftOnOlderMajor.length)} override(s) were narrowed to their remedy's major, and copies on an older major still carry the advisory; those need a deliberate upgrade:\n${leftOnOlderMajor
+          .map((c) => `    ${c}`)
+          .join("\n")}`,
+      );
+      majorOnlyOverrides.push(...leftOnOlderMajor);
+    }
 
     const fixedCount = Math.max(0, auditResult.totalCount - after.totalCount);
 
