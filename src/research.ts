@@ -9,6 +9,7 @@ import type {
   ProjectReport,
   UpgradeResearch,
   UpgradeDependent,
+  UpgradeRoute,
 } from "./types.js";
 import { timeoutMs } from "./types.js";
 
@@ -61,6 +62,9 @@ const MAX_CALL_SITES = 3;
 const MAX_FILES_PER_DEPENDENT = 1500;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_NOTE_LINES = 24;
+const MAX_ROUTES_PER_DEPENDENT = 3;
+const MAX_ROUTE_DEPTH = 8;
+const MAX_ROUTE_LOOKUPS = 24;
 const CHANGELOG_FILES = ["CHANGELOG.md", "changelog.md", "CHANGES.md", "HISTORY.md", "History.md"];
 
 // ─── Targets ──────────────────────────────────────────────────────────────
@@ -493,6 +497,176 @@ async function latestOf(
   };
 }
 
+// ─── Routes to a direct dependency ────────────────────────────────────────
+
+/**
+ * Where an installed package's dependency resolves: Node's own lookup, from
+ * its directory up through each node_modules to the project's. That covers
+ * nested npm trees, pnpm's sibling links and yarn's flat layout. A tree
+ * without the links (a partial install) falls back to any installed copy
+ * the declared range admits.
+ */
+async function resolveDependency(
+  fromDir: string,
+  name: string,
+  range: string,
+  projectPath: string,
+  byDir: Map<string, InstalledPackage>,
+  installed: InstalledPackage[],
+): Promise<InstalledPackage | undefined> {
+  const top = path.resolve(projectPath);
+  let dir = path.resolve(fromDir);
+  for (;;) {
+    try {
+      const hit = byDir.get(await fs.realpath(path.join(dir, "node_modules", name)));
+      if (hit) return hit;
+    } catch {
+      // not installed at this level
+    }
+    if (dir === top || !dir.startsWith(top)) break;
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  const copies = installed
+    .filter((p) => p.name === name && accepts(range, p.version))
+    .sort((a, b) => semver.rcompare(a.version, b.version));
+  return copies[0];
+}
+
+/** Who depends on whom in the installed tree, and which copies are the project's own. */
+interface TreeIndex {
+  parents: Map<InstalledPackage, InstalledPackage[]>;
+  roots: Map<InstalledPackage, string>;
+}
+
+const treeIndexes = new WeakMap<InstalledPackage[], Promise<TreeIndex>>();
+
+function indexTree(
+  installed: InstalledPackage[],
+  projectPath: string,
+  rootDependencies: Record<string, string>,
+): Promise<TreeIndex> {
+  const cached = treeIndexes.get(installed);
+  if (cached) return cached;
+  const built = (async () => {
+    const byDir = new Map(installed.map((p) => [p.dir, p]));
+    const parents = new Map<InstalledPackage, InstalledPackage[]>();
+    for (const pkg of installed) {
+      for (const [name, range] of Object.entries(pkg.dependencies)) {
+        const child = await resolveDependency(pkg.dir, name, range, projectPath, byDir, installed);
+        if (!child || child === pkg) continue;
+        const list = parents.get(child) ?? [];
+        list.push(pkg);
+        parents.set(child, list);
+      }
+    }
+    const roots = new Map<InstalledPackage, string>();
+    for (const [name, range] of Object.entries(rootDependencies)) {
+      const pkg = await resolveDependency(projectPath, name, range, projectPath, byDir, installed);
+      if (pkg) roots.set(pkg, name);
+    }
+    return { parents, roots };
+  })();
+  treeIndexes.set(installed, built);
+  return built;
+}
+
+/**
+ * The shortest installed path from each of the project's own dependencies
+ * down to `dependent`, walking up its dependents. Bounded in depth and count.
+ */
+export function pathsToRoots(
+  dependent: InstalledPackage,
+  index: TreeIndex,
+): InstalledPackage[][] {
+  if (index.roots.has(dependent)) return [];
+  const found: InstalledPackage[][] = [];
+  const via = new Map<InstalledPackage, InstalledPackage | null>([[dependent, null]]);
+  let level = [dependent];
+  for (let depth = 0; depth < MAX_ROUTE_DEPTH && level.length > 0; depth++) {
+    const next: InstalledPackage[] = [];
+    for (const pkg of level) {
+      for (const parent of index.parents.get(pkg) ?? []) {
+        if (via.has(parent)) continue;
+        via.set(parent, pkg);
+        if (index.roots.has(parent)) {
+          const chain: InstalledPackage[] = [];
+          for (let at: InstalledPackage | null | undefined = parent; at; at = via.get(at)) chain.push(at);
+          found.push(chain);
+          if (found.length >= MAX_ROUTES_PER_DEPENDENT) return found;
+        } else {
+          next.push(parent);
+        }
+      }
+    }
+    level = next;
+  }
+  return found;
+}
+
+/** One release as `npm view` gives it; a range answers with a list, so take its newest. */
+function newestView(view: unknown): { version: string; deps: Record<string, string> } | null {
+  const list = Array.isArray(view) ? view : [view];
+  let best: { version: string; deps: Record<string, string> } | null = null;
+  for (const item of list) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const v = item as Record<string, unknown>;
+    if (typeof v.version !== "string" || !semver.valid(v.version)) continue;
+    if (!best || semver.gt(v.version, best.version)) best = { version: v.version, deps: depsOf(v) };
+  }
+  return best;
+}
+
+const VIEW_FIELDS = ["version", "dependencies", "peerDependencies", "optionalDependencies"];
+
+/**
+ * Follow a route's root at its newest release down the same path, on the
+ * registry: at each hop, the release the declared range takes. A range that
+ * still admits the installed copy keeps the path as installed, since that is
+ * what the lockfile resolves to; one that does not is looked up again.
+ */
+async function followLatest(
+  chain: InstalledPackage[],
+  target: ResearchTarget,
+  view: (spec: string) => Promise<unknown>,
+): Promise<UpgradeRoute["latest"]> {
+  const root = newestView(await view(chain[0].name));
+  if (!root) return undefined;
+  let current = { name: chain[0].name, ...root };
+  const trail: string[] = [];
+  const hops: { name: string; version: string }[] = [
+    ...chain.slice(1),
+    { name: target.name, version: "" },
+  ];
+
+  for (const hop of hops) {
+    const subject = `${current.name} ${current.version}`;
+    const declares = current.deps[hop.name];
+    if (declares === undefined) {
+      return { version: root.version, outcome: "drops", detail: `${subject} no longer depends on ${hop.name}` };
+    }
+    if (hop.name === target.name) {
+      const said = `${trail.length > 0 ? trail.join(" → ") : subject} declares ${hop.name} ${declares}`;
+      return acceptsFix(declares, target.needed)
+        ? { version: root.version, outcome: "fixes", detail: said }
+        : { version: root.version, outcome: "keeps", detail: said.replace(" declares ", " still declares ") };
+    }
+    if (accepts(declares, hop.version)) {
+      return {
+        version: root.version,
+        outcome: "keeps",
+        detail: `${subject} still declares ${hop.name} ${declares}, which takes the installed ${hop.version}`,
+      };
+    }
+    const nextRelease = newestView(await view(`${hop.name}@${declares}`));
+    if (!nextRelease) return undefined;
+    current = { name: hop.name, ...nextRelease };
+    trail.push(`${hop.name} ${nextRelease.version}`);
+  }
+  return undefined;
+}
+
 // ─── Verdict ──────────────────────────────────────────────────────────────
 
 export function verdictFor(r: Omit<UpgradeResearch, "verdict">): string {
@@ -505,19 +679,53 @@ export function verdictFor(r: Omit<UpgradeResearch, "verdict">): string {
       : `Every dependent already accepts ${target}: a fresh install or an override within their ranges is enough.`;
   }
 
-  const upgradable = blocking.filter((d) => d.latest?.acceptsNeeded);
-  const stuck = blocking.filter((d) => d.latest && !d.latest.acceptsNeeded);
-  const unknown = blocking.filter((d) => !d.latest);
   const parts: string[] = [];
 
-  if (upgradable.length > 0) {
-    const takes = (d: UpgradeDependent) =>
-      `${r.package} ${lowestAccepted(d.latest?.declares, r.needed)}`;
-    const only = upgradable.length === 1 ? upgradable[0] : undefined;
+  // A direct dependency whose newest release drops or fixes the path is the
+  // upgrade the project can make itself, so it comes first.
+  const rootUpgrades = new Map<string, string>();
+  for (const d of blocking) {
+    for (const route of d.routes ?? []) {
+      if (!route.latest || route.latest.outcome === "keeps" || rootUpgrades.has(route.root)) continue;
+      const through = route.path.slice(1).map((p) => p.slice(0, p.lastIndexOf("@")));
+      rootUpgrades.set(
+        route.root,
+        `Upgrade ${route.root} to ${route.latest.version}: it brings in ${r.package} through ${through.join(" → ")}, and ${route.latest.detail}.`,
+      );
+    }
+  }
+  parts.push(...rootUpgrades.values());
+
+  const cleared = (d: UpgradeDependent) =>
+    (d.routes?.length ?? 0) > 0 &&
+    (d.routes ?? []).every((route) => route.latest && route.latest.outcome !== "keeps");
+  const rest = blocking.filter((d) => !cleared(d));
+  const held = (d: UpgradeDependent) =>
+    (d.routes ?? []).filter((route) => !route.latest || route.latest.outcome === "keeps");
+
+  const upgradable = rest.filter((d) => d.latest?.acceptsNeeded);
+  const stuck = rest.filter((d) => d.latest && !d.latest.acceptsNeeded);
+  const unknown = rest.filter((d) => !d.latest);
+  const takes = (d: UpgradeDependent) =>
+    `${r.package} ${lowestAccepted(d.latest?.declares, r.needed)}`;
+
+  const own = upgradable.filter((d) => held(d).length === 0);
+  if (own.length > 0) {
+    const only = own.length === 1 ? own[0] : undefined;
     parts.push(
       only
         ? `Upgrade ${only.name} to ${only.latest?.version ?? "?"}, which accepts ${takes(only)}.`
-        : `Upgrade ${upgradable.map((d) => `${d.name} to ${d.latest?.version ?? "?"} (accepts ${takes(d)})`).join(", ")}.`,
+        : `Upgrade ${own.map((d) => `${d.name} to ${d.latest?.version ?? "?"} (accepts ${takes(d)})`).join(", ")}.`,
+    );
+  }
+  for (const d of upgradable.filter((x) => held(x).length > 0)) {
+    const through = held(d).map((route) =>
+      route.latest
+        ? `${route.root}, whose latest release ${route.latest.version} still holds it`
+        : `${route.root}, whose latest release could not be followed down`,
+    );
+    parts.push(
+      `${d.name} ${d.latest?.version ?? "?"} accepts ${takes(d)}, but ${d.name} comes in through ${through.join("; and ")}: it needs an override of ${d.name} or a newer ${held(d).map((route) => route.root).join(" or ")}.`,
     );
   }
   if (stuck.length > 0) {
@@ -575,6 +783,53 @@ export async function researchUpgrade(
   for (const d of dependents) {
     d.latest = await latestOf(d.name, target.name, target.needed, projectPath, io);
     if (!d.latest) missing.push(`latest ${d.name}: the registry did not answer`);
+  }
+
+  // fujin, 2026-12-17: a dependent the project does not depend on itself
+  // cannot be upgraded from its package.json. Walk up to the direct
+  // dependency it comes in through, and ask the registry whether that
+  // dependency's newest release still reaches the vulnerable package.
+  const transitive = dependents.filter((d) => !(d.name in rootDependencies));
+  if (transitive.length > 0) {
+    const index = await indexTree(installed, projectPath, rootDependencies);
+    const views = new Map<string, Promise<unknown>>();
+    let budget = MAX_ROUTE_LOOKUPS;
+    const view = (spec: string): Promise<unknown> => {
+      const known = views.get(spec);
+      if (known) return known;
+      if (budget <= 0) return Promise.resolve(null);
+      budget--;
+      const asked = io.npmView(spec, VIEW_FIELDS, projectPath);
+      views.set(spec, asked);
+      return asked;
+    };
+    for (const d of transitive) {
+      const pkg = installed.find((p) => p.name === d.name && p.version === d.version);
+      if (!pkg) continue;
+      const routes: UpgradeRoute[] = [];
+      for (const chain of pathsToRoots(pkg, index)) {
+        const root = chain[0];
+        const route: UpgradeRoute = {
+          root: index.roots.get(root) ?? root.name,
+          rootVersion: root.version,
+          path: chain.map((p) => `${p.name}@${p.version}`),
+        };
+        route.latest = await followLatest(chain, target, view);
+        if (!route.latest) {
+          missing.push(
+            budget <= 0
+              ? `route through ${route.root}: stopped after ${String(MAX_ROUTE_LOOKUPS)} registry lookups`
+              : `route through ${route.root}: the registry did not answer`,
+          );
+        } else if (route.latest.outcome !== "keeps") {
+          missing.push(
+            `release notes: ${route.root} ${route.rootVersion} → ${route.latest.version}, read them by hand before upgrading`,
+          );
+        }
+        routes.push(route);
+      }
+      if (routes.length > 0) d.routes = routes;
+    }
   }
 
   const releaseNotes = await retrieveNotes(

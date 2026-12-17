@@ -158,6 +158,12 @@ function printUpgradeResearch(u: UpgradeResearch): void {
         `         latest ${d.latest.version}: ${d.latest.acceptsNeeded ? `accepts ${u.package} ${lowestAccepted(d.latest.declares, u.needed)} (${d.latest.declares ?? "no range"})` : `still declares ${d.latest.declares ?? "?"}`}`,
       );
     }
+    for (const route of d.routes ?? []) {
+      console.log(`         via ${route.path.join(" → ")}`);
+      console.log(
+        `           ${route.root} latest ${route.latest ? `${route.latest.version} ${route.latest.outcome === "drops" ? "drops the path" : route.latest.outcome === "fixes" ? "takes the fix" : "keeps it"}: ${route.latest.detail}` : "could not be followed down"}`,
+      );
+    }
   }
   for (const gap of u.notRetrieved) {
     console.log(`       ⚠️  Not retrieved — ${gap}`);
@@ -1056,9 +1062,19 @@ function upgradeResearchHtml(reports: ProjectReport[]): string {
               ? `latest ${escapeHtml(d.latest.version)} accepts ${escapeHtml(u.package)} ${escapeHtml(lowestAccepted(d.latest.declares, u.needed))}`
               : `latest ${escapeHtml(d.latest.version)} still declares ${escapeHtml(d.latest.declares ?? "?")}`
             : "latest release unknown";
+          const routes = (d.routes ?? [])
+            .map(
+              (route) =>
+                `<li>via <code>${route.path.map(escapeHtml).join(" → ")}</code>; ${
+                  route.latest
+                    ? `${escapeHtml(route.root)} ${escapeHtml(route.latest.version)} ${route.latest.outcome === "drops" ? "drops the path" : route.latest.outcome === "fixes" ? "takes the fix" : "keeps it"}: ${escapeHtml(route.latest.detail)}`
+                    : `${escapeHtml(route.root)}'s latest release could not be followed down`
+                }</li>`,
+            )
+            .join("");
           return `<li><code>${escapeHtml(d.name)}@${escapeHtml(d.version)}</code> declares ${escapeHtml(d.declares)}; ${latest}${
-            sites ? `<pre class="build">${sites}</pre>` : ""
-          }</li>`;
+            routes ? `<ul>${routes}</ul>` : ""
+          }${sites ? `<pre class="build">${sites}</pre>` : ""}</li>`;
         })
         .join("");
       const gaps = u.notRetrieved
