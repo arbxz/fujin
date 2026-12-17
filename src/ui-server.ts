@@ -39,6 +39,9 @@ const STATIC: Record<string, string> = {
   "/styles.css": "styles.css",
   "/fujin.png": "fujin.png",
   "/fujin-128.png": "fujin-128.png",
+  // Self-hosted, so the page needs no network: Familjen Grotesk and Geist Mono (OFL)
+  "/fonts/familjen-grotesk.woff2": "fonts/familjen-grotesk.woff2",
+  "/fonts/geist-mono.woff2": "fonts/geist-mono.woff2",
 };
 
 const TYPES: Record<string, string> = {
@@ -46,6 +49,7 @@ const TYPES: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
+  ".woff2": "font/woff2",
 };
 
 /** How an MCP client starts `fujin mcp` with the same projects as this page */
@@ -130,7 +134,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServer> {
       const body =
         file === "index.html"
           ? page()
-          : file.endsWith(".png")
+          : /\.(png|woff2)$/.test(file)
             ? await fs.readFile(path.join(UI_DIR, file))
             : await fs.readFile(path.join(UI_DIR, file), "utf-8");
       res.writeHead(200, {

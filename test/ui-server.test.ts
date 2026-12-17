@@ -130,6 +130,17 @@ describe("fujin ui server", () => {
     assert.equal(Number(res.headers["content-length"]), onDisk.size);
   });
 
+  it("serves its self-hosted fonts as unaltered woff2 bytes", async () => {
+    const s = await start();
+    for (const name of ["familjen-grotesk.woff2", "geist-mono.woff2"]) {
+      const res = await request(s, `/fonts/${name}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers["content-type"], "font/woff2");
+      const onDisk = await fs.stat(path.join(UI_DIR, "fonts", name));
+      assert.equal(Number(res.headers["content-length"]), onDisk.size);
+    }
+  });
+
   it("serves nothing outside its own files", async () => {
     const s = await start();
     assert.equal((await request(s, "/../package.json")).status, 404);

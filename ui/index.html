@@ -7,13 +7,15 @@
     <meta name="color-scheme" content="light dark" />
     <title>fujin</title>
     <link rel="icon" type="image/png" href="/fujin.png" />
+    <!-- Fetched with the page, so the text is drawn once, in its own font -->
+    <link rel="preload" href="/fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="app">
-      <header class="titlebar glass" data-window-titlebar>
+      <header class="titlebar" data-window-titlebar>
         <div class="brand">
           <img class="app-icon" src="/fujin.png" width="26" height="26" alt="" />
           <span>fujin</span>
@@ -40,7 +42,7 @@
       </header>
 
       <main class="scroll loading" id="main">
-        <section class="panel glass" id="help" aria-labelledby="help-title" hidden>
+        <section class="panel" id="help" aria-labelledby="help-title" hidden>
           <div class="panel-head">
             <h2 id="help-title">Help</h2>
             <div class="segmented" role="tablist" aria-label="Help topics" id="help-tabs">
@@ -96,7 +98,7 @@
           </div>
         </section>
 
-        <section class="panel glass" id="cmd" aria-labelledby="cmd-title" hidden>
+        <section class="panel" id="cmd" aria-labelledby="cmd-title" hidden>
           <div class="panel-head">
             <h2 id="cmd-title">Commands</h2>
             <span class="grow"></span>
@@ -125,7 +127,7 @@
           </div>
         </section>
 
-        <section class="hero glass" aria-labelledby="hero-title" id="hero">
+        <section class="hero" aria-labelledby="hero-title" id="hero">
           <div>
             <div class="kicker" id="hero-title">Open advisories</div>
             <div class="big num" id="total">–</div>
@@ -154,7 +156,7 @@
           </button>
         </div>
 
-        <form class="add glass" id="add-form" hidden novalidate>
+        <form class="add" id="add-form" hidden novalidate>
           <label for="add-path">Folder to monitor</label>
           <div class="add-row">
             <input id="add-path" class="field mono" type="text" placeholder="~/projects/my-app" autocomplete="off" spellcheck="false" aria-describedby="add-help add-error" />
@@ -171,14 +173,14 @@
         </div>
 
         <h2 class="list-title" id="list-title">Projects</h2>
-        <div class="list glass" id="list" aria-busy="true" aria-labelledby="list-title"></div>
+        <div class="list" id="list" aria-busy="true" aria-labelledby="list-title"></div>
         <p class="foot muted">
           Never changes your projects. Ahead and behind compare with the last fetch; “Refresh git” fetches from origin.
           Audits use your fujin config’s ignore rules.
         </p>
       </main>
     </div>
-    <dialog class="intro glass" id="intro" aria-labelledby="intro-title">
+    <dialog class="intro" id="intro" aria-labelledby="intro-title">
       <div class="intro-top">
         <span class="muted num" id="intro-count"></span>
         <button class="btn sm" type="button" id="intro-skip">Skip</button>
