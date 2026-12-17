@@ -240,6 +240,27 @@ export interface UpgradeDependent {
   callSites: { file: string; line: number; code: string }[];
   /** Its newest release on the registry, and whether that accepts the fix */
   latest?: { version: string; declares?: string; acceptsNeeded: boolean };
+  /**
+   * How it reaches the project when it is not a direct dependency: the
+   * project's own dependency each installed path starts from, and what that
+   * dependency's latest release does to the path.
+   */
+  routes?: UpgradeRoute[];
+}
+
+/** One installed path from a direct dependency down to a dependent. */
+export interface UpgradeRoute {
+  /** The project's own dependency the path starts from */
+  root: string;
+  rootVersion: string;
+  /** name@version from the root down to the dependent, both included */
+  path: string[];
+  /**
+   * The root's newest release, followed down the same path on the registry:
+   * it drops the path, reaches the package on a range that takes the fix, or
+   * keeps it as it is. Absent when the registry did not answer.
+   */
+  latest?: { version: string; outcome: "drops" | "fixes" | "keeps"; detail: string };
 }
 
 /** The sources behind a major-upgrade decision. See research.ts. */

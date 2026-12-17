@@ -277,6 +277,48 @@ describe("saveHtmlReport", () => {
 
     assert.match(html, /unverified/);
   });
+
+  it("shows the route a held-back package takes from a direct dependency", async () => {
+    const html = await render([
+      reportWith({
+        majorUpgrades: [
+          {
+            package: "glob",
+            installed: ["7.2.3"],
+            needed: "14.0.6",
+            directDependency: false,
+            advisories: [],
+            dependents: [
+              {
+                name: "rimraf",
+                version: "3.0.2",
+                declares: "^7.1.3",
+                acceptsNeeded: false,
+                callSites: [],
+                routes: [
+                  {
+                    root: "@lhci/cli",
+                    rootVersion: "0.16.1",
+                    path: ["@lhci/cli@0.16.1", "chrome-launcher@0.13.4", "rimraf@3.0.2"],
+                    latest: {
+                      version: "0.17.0",
+                      outcome: "drops",
+                      detail: "chrome-launcher 1.2.3 no longer depends on rimraf",
+                    },
+                  },
+                ],
+              },
+            ],
+            notRetrieved: [],
+            verdict: "Upgrade @lhci/cli to 0.17.0",
+          },
+        ],
+      }),
+    ]);
+
+    assert.match(html, /via <code>@lhci\/cli@0\.16\.1 → chrome-launcher@0\.13\.4 → rimraf@3\.0\.2<\/code>/);
+    assert.match(html, /@lhci\/cli 0\.17\.0 drops the path: chrome-launcher 1\.2\.3 no longer depends on rimraf/);
+  });
 });
 
 describe("operationalFailure", () => {

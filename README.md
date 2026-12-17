@@ -395,6 +395,13 @@ needs, from the packages' own sources:
   are where an upgrade would break.
 - **Whether each of those has moved on**: the range its latest release
   declares.
+- **The way in**: when a package holding it back isn't one of your own
+  dependencies, the path from the dependency that brings it in, and whether
+  that dependency's latest release still reaches the vulnerable package.
+  fujin follows the path down on the registry, one `npm view` per hop. On
+  2026-12-17 this is what found that glob 7 under `@lhci/cli` → chrome-launcher
+  → rimraf goes away with @lhci/cli 0.17.0, where rimraf's own newer release
+  was no help: rimraf isn't fujin's dependency.
 
 It ends with a verdict: upgrade a named dependent, raise the version in your
 own `package.json`, or wait (and record the advisory in `ignore` meanwhile).

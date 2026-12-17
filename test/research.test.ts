@@ -1,5 +1,6 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import {
   extractNotes,
@@ -439,6 +440,149 @@ describe("researchUpgrade", () => {
     );
     assert.equal(result.directDependency, true);
     assert.match(result.verdict, /raise it in package\.json/);
+  });
+});
+
+/**
+ * fujin's own tree at v2.2.0, as pnpm lays it out: glob 7 sits two levels
+ * below the project's direct dependency, @lhci/cli → chrome-launcher →
+ * rimraf → glob, each dependency a sibling link inside its parent's store
+ * entry.
+ */
+function lhciTree(): string {
+  const dir = tempDir();
+  writeJson(dir, "package.json", {
+    name: "fujin",
+    devDependencies: { "@lhci/cli": "^0.16.1", typescript: "^5.9.0" },
+  });
+  const store = "node_modules/.pnpm";
+  const pkgs: [folder: string, name: string, version: string, deps: Record<string, string>][] = [
+    ["@lhci+cli@0.16.1", "@lhci/cli", "0.16.1", { "chrome-launcher": "^0.13.4" }],
+    ["chrome-launcher@0.13.4", "chrome-launcher", "0.13.4", { rimraf: "^3.0.2" }],
+    ["rimraf@3.0.2", "rimraf", "3.0.2", { glob: "^7.1.3" }],
+    ["glob@7.2.3", "glob", "7.2.3", {}],
+    ["typescript@5.9.3", "typescript", "5.9.3", {}],
+  ];
+  for (const [folder, name, version, deps] of pkgs) {
+    writeJson(dir, `${store}/${folder}/node_modules/${name}/package.json`, {
+      name,
+      version,
+      dependencies: deps,
+    });
+  }
+  writeFile(
+    dir,
+    `${store}/rimraf@3.0.2/node_modules/rimraf/rimraf.js`,
+    'const glob = require("glob")\n',
+  );
+  const link = (from: string, to: string) => {
+    const at = path.join(dir, from);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(path.relative(path.dirname(at), path.join(dir, to)), at);
+  };
+  link(`${store}/@lhci+cli@0.16.1/node_modules/chrome-launcher`, `${store}/chrome-launcher@0.13.4/node_modules/chrome-launcher`);
+  link(`${store}/chrome-launcher@0.13.4/node_modules/rimraf`, `${store}/rimraf@3.0.2/node_modules/rimraf`);
+  link(`${store}/rimraf@3.0.2/node_modules/glob`, `${store}/glob@7.2.3/node_modules/glob`);
+  link("node_modules/@lhci/cli", `${store}/@lhci+cli@0.16.1/node_modules/@lhci/cli`);
+  link("node_modules/typescript", `${store}/typescript@5.9.3/node_modules/typescript`);
+  return dir;
+}
+
+const LHCI_VIEWS = {
+  "rimraf version": { version: "6.1.5", dependencies: { glob: "^15.0.3" } },
+  "@lhci/cli version": { version: "0.17.0", dependencies: { "chrome-launcher": "^1.2.3" } },
+  "chrome-launcher@^1.2.3 version": {
+    version: "1.2.3",
+    dependencies: { "is-wsl": "^2.2.0", "lighthouse-logger": "^2.0.1" },
+  },
+};
+
+describe("researchUpgrade's route to a direct dependency", () => {
+  it("names the direct dependency whose latest release drops the vulnerable path", async () => {
+    // fujin, 2026-12-17: glob 7.2.3 (GHSA-c6wh-w8c3-cv3g) came in through
+    // @lhci/cli 0.16.1 → chrome-launcher 0.13.4 → rimraf 3.0.2. Research
+    // looked only at rimraf and said "Upgrade rimraf to 6.1.5", which the
+    // project cannot do: rimraf is not its dependency. The fix was
+    // @lhci/cli 0.17.0, whose chrome-launcher ^1.2.3 no longer uses rimraf.
+    const dir = lhciTree();
+    const result = await researchUpgrade(
+      { name: "glob", needed: "14.0.6", advisories: [] },
+      dir,
+      await scanInstalled(dir),
+      { "@lhci/cli": "^0.16.1", typescript: "^5.9.0" },
+      fakeIO({ views: LHCI_VIEWS }),
+    );
+
+    assert.equal(result.dependents.length, 1);
+    const rimraf = result.dependents[0];
+    assert.equal(rimraf.name, "rimraf");
+    assert.deepEqual(rimraf.routes, [
+      {
+        root: "@lhci/cli",
+        rootVersion: "0.16.1",
+        path: ["@lhci/cli@0.16.1", "chrome-launcher@0.13.4", "rimraf@3.0.2"],
+        latest: {
+          version: "0.17.0",
+          outcome: "drops",
+          detail: "chrome-launcher 1.2.3 no longer depends on rimraf",
+        },
+      },
+    ]);
+    assert.match(
+      result.verdict,
+      /^Upgrade @lhci\/cli to 0\.17\.0: it brings in glob through chrome-launcher → rimraf, and chrome-launcher 1\.2\.3 no longer depends on rimraf\./,
+    );
+    assert.doesNotMatch(result.verdict, /^Upgrade rimraf/);
+  });
+
+  it("says so when the direct dependency's latest release still holds the path", async () => {
+    const dir = lhciTree();
+    const result = await researchUpgrade(
+      { name: "glob", needed: "14.0.6", advisories: [] },
+      dir,
+      await scanInstalled(dir),
+      { "@lhci/cli": "^0.16.1" },
+      fakeIO({
+        views: {
+          ...LHCI_VIEWS,
+          "@lhci/cli version": { version: "0.16.2", dependencies: { "chrome-launcher": "^0.13.4" } },
+        },
+      }),
+    );
+
+    const route = result.dependents[0].routes?.[0];
+    assert.equal(route?.latest?.outcome, "keeps");
+    assert.equal(route?.latest?.detail, "@lhci/cli 0.16.2 still declares chrome-launcher ^0.13.4, which takes the installed 0.13.4");
+    // rimraf's own release takes the fix, but only @lhci/cli can bring it in
+    assert.match(result.verdict, /rimraf comes in through @lhci\/cli, whose latest release 0\.16\.2 still holds it/);
+    assert.doesNotMatch(result.verdict, /^Upgrade @lhci\/cli/);
+  });
+
+  it("follows a newer release down when the direct dependency's latest takes the fix", async () => {
+    const dir = lhciTree();
+    const result = await researchUpgrade(
+      { name: "glob", needed: "14.0.6", advisories: [] },
+      dir,
+      await scanInstalled(dir),
+      { "@lhci/cli": "^0.16.1" },
+      fakeIO({
+        views: {
+          ...LHCI_VIEWS,
+          "chrome-launcher@^1.2.3 version": [
+            { version: "1.2.2", dependencies: { rimraf: "^3.0.2" } },
+            { version: "1.2.3", dependencies: { rimraf: "^6.1.5" } },
+          ],
+          "rimraf@^6.1.5 version": { version: "6.1.5", dependencies: { glob: "^15.0.3" } },
+        },
+      }),
+    );
+
+    assert.deepEqual(result.dependents[0].routes?.[0].latest, {
+      version: "0.17.0",
+      outcome: "fixes",
+      detail: "chrome-launcher 1.2.3 → rimraf 6.1.5 declares glob ^15.0.3",
+    });
+    assert.match(result.verdict, /^Upgrade @lhci\/cli to 0\.17\.0:/);
   });
 });
 
