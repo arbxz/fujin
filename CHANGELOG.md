@@ -5,7 +5,20 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
-## [2.1.1] - Unreleased
+## [2.2.0] - 2026-12-17
+
+### Changed
+
+- The dashboard and the desktop app have a new look, shared with oriie and
+  gnom: warm paper, ink, 1px rules, square corners and one accent, fujin's
+  vermilion. Dark mode keeps the same design on warm charcoal.
+- Text is set in Familjen Grotesk and Geist Mono. Both ship with fujin and
+  load from the local server, so the page still needs no network.
+- In the severity bar and the advisory tags, critical is a deep red and high
+  is vermilion. Moderate is hatched and low is an empty box, so the bar reads
+  without relying on colour alone.
+
+## [2.1.1] - 2026-12-16
 
 The first release of fujin; 2.0.0 and 2.1.0 were never published. It is
 depstorm 1.4.1 under a new name, plus the changes below.
@@ -44,4 +57,5 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.2.0]: https://github.com/arbxz/fujin/releases/tag/v2.2.0
 [2.1.1]: https://github.com/arbxz/fujin/releases/tag/v2.1.1
