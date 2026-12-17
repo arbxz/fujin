@@ -39,7 +39,7 @@ const ICONS = {
 };
 
 const SEVERITIES = ["critical", "high", "moderate", "low", "info"];
-const SEV_CHIP = { critical: "danger", high: "warn", moderate: "", low: "", info: "quiet" };
+const SEV_CHIP = { critical: "danger", high: "high", moderate: "", low: "", info: "quiet" };
 const LEVEL_RANK = { danger: 0, warn: 1, unknown: 2, ok: 3 };
 const LEVEL_TEXT = {
   danger: "Needs attention now",

@@ -65,6 +65,7 @@
     --danger: #ff7b6e;
     --ok: #8fcf86;
     --shadow: rgb(0 0 0 / 0.45);
+    --sev-critical: #b42318;
   }
 }
 :root[data-theme="dark"] {
@@ -84,13 +85,16 @@
   --danger: #ff7b6e;
   --ok: #8fcf86;
   --shadow: rgb(0 0 0 / 0.45);
+  --sev-critical: #b42318;
 }
 
-/* Severity marks for the advisory bar and its legend, drawn like a drawing's
-   hatches so they stay apart without more hues. Each use carries a text label. */
+/* Severity marks for the advisory bar and its legend. High, usually the
+   biggest share, takes fujin's vermilion; critical is a deeper red, darker
+   than it in both themes so the two stay apart by lightness. Each use carries
+   a text label. */
 :root {
   --sev-critical: var(--danger);
-  --sev-high: var(--warn);
+  --sev-high: var(--accent);
   --sev-moderate: repeating-linear-gradient(45deg, var(--text) 0 1.5px, transparent 1.5px 5px);
   --sev-low: transparent;
   --sev-info: radial-gradient(var(--text-2) 1px, transparent 1.3px) 0 0 / 5px 5px;
@@ -339,6 +343,8 @@ svg.i {
 .chip.warn { border-color: var(--warn); color: var(--warn); }
 .chip.ok { border-color: var(--ok); color: var(--ok); }
 .chip.danger { border-color: var(--danger); color: var(--danger); }
+/* High advisories: the accent marks the frame, the text-safe step the words. */
+.chip.high { border-color: var(--accent); color: var(--accent-ink); }
 .chip.quiet { border-style: dashed; color: var(--text-2); }
 
 .toolbar {
