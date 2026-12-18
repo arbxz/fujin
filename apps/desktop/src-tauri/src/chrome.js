@@ -6,8 +6,11 @@
 // keeps its frame with an overlay title bar, so the system draws the traffic
 // lights over that bar and this script only leaves them room. On Windows and
 // Linux the frame is off, and this script adds caption buttons drawn like
-// Windows 11's. Either way the bar becomes the drag region; Tauri skips the
-// buttons inside it and maximizes on double-click the way each OS does.
+// Windows 11's. Either way this script makes the bar the drag region itself:
+// a press on the bar, outside its controls, moves the window, and a double
+// press maximizes. Tauri's own data-tauri-drag-region listener didn't move
+// the window from the dashboard (arbxz, 2026-12-18), although the same
+// start_dragging command works when called from here.
 //
 // The app replaces __FUJIN_OS__ with std::env::consts::OS.
 (() => {
@@ -60,11 +63,28 @@
     return button;
   }
 
+  // Controls keep their clicks; anything else on the bar drags the window.
+  const CONTROLS = 'a, button, input, select, textarea, label, summary, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])';
+
+  function dragFromBar(event) {
+    if (event.button !== 0 || (event.detail !== 1 && event.detail !== 2)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const bar = target?.closest("[data-window-titlebar]");
+    if (!bar || target.closest(CONTROLS)) return;
+    // Captured at the document, so nothing else turns this press into a
+    // text selection or a second drag.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    call(event.detail === 2 ? "internal_toggle_maximize" : "start_dragging").catch(() => {});
+  }
+
+  let installed = false;
   function install() {
     const bar = document.querySelector("[data-window-titlebar]");
-    if (!bar || !window.__TAURI_INTERNALS__) return;
+    if (installed || !bar || !window.__TAURI_INTERNALS__) return;
+    installed = true;
     root.dataset.windowChrome = mac ? "mac" : "windows";
-    bar.setAttribute("data-tauri-drag-region", "deep");
+    document.addEventListener("mousedown", dragFromBar, true);
 
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
@@ -101,6 +121,9 @@
     window.addEventListener("blur", focus);
   }
 
+  // Try as soon as the bar exists, and again once everything has loaded, in
+  // case Tauri's bridge arrived after the first try.
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
   else install();
+  window.addEventListener("load", install, { once: true });
 })();
