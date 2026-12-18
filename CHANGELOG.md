@@ -5,6 +5,14 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.4.1] - 2026-12-18
+
+### Fixed
+
+- On Windows the window has its minimize, maximize and close buttons
+  again, and you can move it by dragging its title bar. The page now draws
+  these controls itself; the script the app used to add never ran there.
+
 ## [2.4.0] - 2026-12-18
 
 ### Added
@@ -102,6 +110,7 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.4.1]: https://github.com/arbxz/fujin/releases/tag/v2.4.1
 [2.4.0]: https://github.com/arbxz/fujin/releases/tag/v2.4.0
 [2.3.0]: https://github.com/arbxz/fujin/releases/tag/v2.3.0
 [2.2.1]: https://github.com/arbxz/fujin/releases/tag/v2.2.1
