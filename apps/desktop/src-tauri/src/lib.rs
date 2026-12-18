@@ -346,6 +346,8 @@ fn stop(app: &AppHandle) {
 
 pub fn run() {
     let app = tauri::Builder::default()
+        // The folder picker behind the dashboard's "Browse" button.
+        .plugin(tauri_plugin_dialog::init())
         .manage(Server(Mutex::new(None)))
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -441,6 +443,22 @@ mod tests {
         assert!(!allowed("http://localhost:4710/"));
         assert!(!allowed("https://github.com/arbxz/fujin"));
         assert!(!allowed("http://127.0.0.1.evil.example/"));
+    }
+
+    // arbxz, 2026-12-18: "Add folder" gained a folder picker. The dashboard may
+    // open that one dialog; it gets no file access and nothing else new.
+    #[test]
+    fn the_dashboard_may_pick_a_folder_and_nothing_more() {
+        let file: serde_json::Value = serde_json::from_str(include_str!("../capabilities/dashboard.json")).unwrap();
+        let permissions: Vec<&str> = file["permissions"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
+        assert!(permissions.contains(&"dialog:allow-open"));
+        assert!(permissions.contains(&"core:window:allow-start-dragging"));
+        for p in &permissions {
+            assert!(
+                p.starts_with("core:window:allow-") || *p == "dialog:allow-open",
+                "unexpected dashboard permission {p}"
+            );
+        }
     }
 
     #[test]

@@ -22,6 +22,7 @@ const ICONS = {
   "circle-alert": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
   "scan-search": '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
   workflow: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+  "folder-open": '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
   "folder-plus": '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
@@ -613,6 +614,25 @@ async function addFolder(event) {
   }
 }
 
+// The desktop app can open the system's folder picker (Tauri's dialog
+// plugin); a browser can't, so there the path is typed.
+const canBrowse = typeof window.__TAURI_INTERNALS__?.invoke === "function";
+
+async function browseFolder() {
+  try {
+    const picked = await window.__TAURI_INTERNALS__.invoke("plugin:dialog|open", {
+      options: { directory: true, multiple: false, title: "Folder to monitor" },
+    });
+    // null when the picker was closed without a choice
+    if (typeof picked !== "string" || !picked) return;
+    field().value = picked;
+    setAddError("");
+    document.getElementById("add-submit").focus();
+  } catch (err) {
+    setAddError(`Couldn't open the folder picker: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 async function removeFolder(folder) {
   state.removing.add(folder);
   renderMonitored();
@@ -1064,6 +1084,8 @@ document.getElementById("filter").addEventListener("input", (e) => {
 document.getElementById("audit-all").addEventListener("click", () => bulk("audit"));
 document.getElementById("add-open").addEventListener("click", () => setAddOpen(form().hidden));
 document.getElementById("add-cancel").addEventListener("click", () => setAddOpen(false));
+document.getElementById("add-browse").hidden = !canBrowse;
+document.getElementById("add-browse").addEventListener("click", browseFolder);
 document.getElementById("add-form").addEventListener("submit", addFolder);
 document.getElementById("add-form").addEventListener("keydown", (e) => {
   if (e.key === "Escape") setAddOpen(false);

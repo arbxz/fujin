@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "dashboard",
-  "description": "The dashboard served from 127.0.0.1. It gets the window's title bar controls and nothing else: no file, shell or other Tauri access.",
+  "description": "The dashboard served from 127.0.0.1. It gets the window's title bar controls and the system dialog that picks a folder, which only returns the path the user chose. No file, shell or other Tauri access.",
   "windows": ["main"],
   "remote": { "urls": ["http://127.0.0.1:*/*"] },
   "permissions": [
@@ -11,6 +11,7 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-is-maximized",
-    "core:window:allow-is-fullscreen"
+    "core:window:allow-is-fullscreen",
+    "dialog:allow-open"
   ]
 }
