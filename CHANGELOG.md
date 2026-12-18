@@ -5,6 +5,18 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.4.0] - 2026-12-18
+
+### Added
+
+- The desktop app can update itself. Help > Updates shows the version you
+  have, checks for a newer one and installs it, then restarts fujin. When
+  "Check when fujin opens" is on (the default), a notice at the top of the
+  window tells you when there's a newer version. The app installs an update
+  only if it carries fujin's signature.
+- Install this version by hand. From here on, newer versions install from
+  inside the app.
+
 ## [2.3.0] - 2026-12-18
 
 ### Added
@@ -90,6 +102,7 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.4.0]: https://github.com/arbxz/fujin/releases/tag/v2.4.0
 [2.3.0]: https://github.com/arbxz/fujin/releases/tag/v2.3.0
 [2.2.1]: https://github.com/arbxz/fujin/releases/tag/v2.2.1
 [2.2.0]: https://github.com/arbxz/fujin/releases/tag/v2.2.0
