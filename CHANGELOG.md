@@ -5,6 +5,22 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.3.0] - 2026-12-18
+
+### Added
+
+- In the desktop app, "Add folder" has a Browse button that opens the
+  system's folder picker and fills in the path. In a browser you type the
+  path, as before. The dashboard can open that one dialog and nothing else:
+  it gets the path you chose, not access to your files.
+
+### Fixed
+
+- The desktop window moves again when you drag its title bar, and a double
+  click on the bar maximizes it.
+- On Windows and Linux the minimize, maximize and close buttons are set up
+  again once the page has loaded, in case the first try came too early.
+
 ## [2.2.1] - 2026-12-17
 
 ### Fixed
@@ -74,6 +90,7 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.3.0]: https://github.com/arbxz/fujin/releases/tag/v2.3.0
 [2.2.1]: https://github.com/arbxz/fujin/releases/tag/v2.2.1
 [2.2.0]: https://github.com/arbxz/fujin/releases/tag/v2.2.0
 [2.1.1]: https://github.com/arbxz/fujin/releases/tag/v2.1.1
