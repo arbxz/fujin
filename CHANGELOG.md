@@ -5,6 +5,15 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.4.2] - 2026-12-18
+
+### Changed
+
+- The installers carry fujin's look. On Windows, setup.exe uses fujin's icon
+  and shows a header and a side panel with the icon and wordmark, and the MSI
+  gets the same panel and a banner. On macOS the disk image window shows an
+  arrow from fujin to Applications.
+
 ## [2.4.1] - 2026-12-18
 
 ### Fixed
@@ -110,6 +119,7 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.4.2]: https://github.com/arbxz/fujin/releases/tag/v2.4.2
 [2.4.1]: https://github.com/arbxz/fujin/releases/tag/v2.4.1
 [2.4.0]: https://github.com/arbxz/fujin/releases/tag/v2.4.0
 [2.3.0]: https://github.com/arbxz/fujin/releases/tag/v2.3.0
