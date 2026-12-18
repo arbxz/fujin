@@ -24,7 +24,26 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "../installer/images/dmg-background.png",
+        "windowSize": { "width": 660, "height": 428 },
+        "appPosition": { "x": 180, "y": 170 },
+        "applicationFolderPosition": { "x": 480, "y": 170 }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "../installer/images/nsis-header.bmp",
+        "uninstallerHeaderImage": "../installer/images/nsis-header.bmp",
+        "sidebarImage": "../installer/images/nsis-sidebar.bmp"
+      },
+      "wix": {
+        "bannerPath": "../installer/images/wix-banner.bmp",
+        "dialogImagePath": "../installer/images/wix-dialog.bmp"
+      }
     },
     "createUpdaterArtifacts": true
   },

@@ -552,6 +552,42 @@ mod tests {
         );
     }
 
+    // The installers stretch or refuse an image of the wrong size or format,
+    // and only on the Windows runner, so check them here. Re-render them with
+    // apps/desktop/installer/render.mjs.
+    #[test]
+    fn installer_images_exist_at_the_sizes_the_installers_want() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let size = |key: &str, path: &serde_json::Value| -> (u32, u32) {
+            let bytes = fs::read(root.join(path.as_str().unwrap_or_else(|| panic!("{key} is not set"))))
+                .unwrap_or_else(|e| panic!("{key}: {e}"));
+            let u32_at = |at: usize, be: bool| {
+                let b: [u8; 4] = bytes[at..at + 4].try_into().unwrap();
+                if be { u32::from_be_bytes(b) } else { u32::from_le_bytes(b) }
+            };
+            if bytes.starts_with(b"BM") {
+                assert_eq!(u16::from_le_bytes([bytes[28], bytes[29]]), 24, "{key} is not a 24-bit BMP");
+                (u32_at(18, false), u32_at(22, false))
+            } else {
+                assert!(bytes.starts_with(b"\x89PNG"), "{key} is neither BMP nor PNG");
+                (u32_at(16, true), u32_at(20, true))
+            }
+        };
+        let (nsis, wix, dmg) = (&conf["bundle"]["windows"]["nsis"], &conf["bundle"]["windows"]["wix"], &conf["bundle"]["macOS"]["dmg"]);
+        assert_eq!(size("nsis.headerImage", &nsis["headerImage"]), (150, 57));
+        assert_eq!(size("nsis.uninstallerHeaderImage", &nsis["uninstallerHeaderImage"]), (150, 57));
+        assert_eq!(size("nsis.sidebarImage", &nsis["sidebarImage"]), (164, 314));
+        assert_eq!(size("wix.bannerPath", &wix["bannerPath"]), (493, 58));
+        assert_eq!(size("wix.dialogImagePath", &wix["dialogImagePath"]), (493, 312));
+        assert_eq!(size("dmg.background", &dmg["background"]), (660, 400));
+        // Finder counts its 28-point title bar in the window size.
+        assert_eq!((dmg["windowSize"]["width"].as_u64(), dmg["windowSize"]["height"].as_u64()), (Some(660), Some(428)));
+        for key in ["installerIcon", "uninstallerIcon"] {
+            assert!(root.join(nsis[key].as_str().unwrap()).is_file(), "nsis.{key} is missing");
+        }
+    }
+
     #[test]
     fn writing_a_setting_keeps_the_others() {
         let dir = std::env::temp_dir().join(format!("fujin-write-setting-{}", std::process::id()));

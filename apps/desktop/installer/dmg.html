@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<!-- The macOS disk image window, 660x400 below its title bar. Finder puts fujin.app's icon at
+     (180,170) and the Applications link at (480,170): tauri.conf.json's dmg
+     section sets those, and the arrow sits between them. -->
+<style>
+:root{--w:660px;--h:400px}
+.top{position:absolute;left:0;right:0;top:0;height:52px;display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--raised)}
+.top > *{display:flex;align-items:center;padding:0 18px;border-left:1px solid var(--line)}
+.top > :first-child{border-left:0;gap:10px}
+.top .word{font-size:17px}
+.top .grow{flex:1;border-left:0}
+.top .label{gap:6px}
+.arrow{position:absolute;left:262px;top:162px;width:136px;height:16px}
+.arrow i{position:absolute;left:0;right:10px;top:7px;height:2px;background:var(--accent)}
+.arrow b{position:absolute;right:0;top:2px;width:0;height:0;border-left:12px solid var(--accent);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.hint{position:absolute;left:0;right:0;bottom:44px;text-align:center}
+.foot{position:absolute;left:0;right:0;bottom:0;height:28px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+</style>
+<div class="top"><div><img class="mark" src="../src-tauri/icons/icon.png" width="26" height="26" alt=""><span class="word">fujin</span></div><span class="grow"></span><div class="label"><b>01</b> Install</div></div>
+<div class="arrow"><i></i><b></b></div>
+<p class="label hint">Drag fujin into Applications</p>
+<div class="foot"><span class="label">Audit · fix · verify</span><span class="label">arbxz/fujin</span></div>
