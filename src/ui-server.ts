@@ -36,6 +36,7 @@ export const UI_DIR = fileURLToPath(new URL("../ui/", import.meta.url));
 const STATIC: Record<string, string> = {
   "/": "index.html",
   "/app.js": "app.js",
+  "/window-chrome.js": "window-chrome.js",
   "/styles.css": "styles.css",
   "/fujin.png": "fujin.png",
   "/fujin-128.png": "fujin-128.png",

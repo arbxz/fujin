@@ -420,12 +420,6 @@ fn stays_in_app(url: &Url) -> bool {
     }
 }
 
-/// The script behind the window's native title bar (see chrome.js), with this
-/// build's OS filled in.
-fn chrome_script() -> String {
-    include_str!("chrome.js").replace("__FUJIN_OS__", std::env::consts::OS)
-}
-
 fn stop(app: &AppHandle) {
     if let Some((mut child, lifeline)) = app.state::<Server>().0.lock().unwrap().take() {
         drop(lifeline);
@@ -458,11 +452,10 @@ pub fn run() {
                 .on_new_window(|url, _features| {
                     open_external(&url);
                     NewWindowResponse::Deny
-                })
-                .initialization_script(chrome_script());
+                });
             // macOS keeps its frame and draws the traffic lights over the page's
-            // title bar, centred in its 52px; elsewhere the frame is off and
-            // chrome.js draws the caption buttons.
+            // title bar, centred in its 52px; elsewhere the frame is off and the
+            // page draws the caption buttons (ui/window-chrome.js).
             #[cfg(target_os = "macos")]
             let window = window
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -507,16 +500,6 @@ mod tests {
         assert!(!ok("https://github.com/arbxz/fujin"));
         assert!(!ok("http://localhost.evil.example/"));
         assert!(!ok("file:///etc/passwd"));
-    }
-
-    // Code review, 2026-12-10: with "port" set and another server already on
-    // it, the window opened that server, since any accepted connection counted
-    // as fujin being ready.
-    #[test]
-    fn the_chrome_script_knows_which_os_it_runs_on() {
-        let script = chrome_script();
-        assert!(!script.contains("__FUJIN_OS__"));
-        assert!(script.contains(&format!("\"{}\" === \"macos\"", std::env::consts::OS)));
     }
 
     // The dashboard runs on 127.0.0.1 at a port picked at launch. Its
@@ -589,6 +572,9 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    // Code review, 2026-12-10: with "port" set and another server already on
+    // it, the window opened that server, since any accepted connection counted
+    // as fujin being ready.
     #[test]
     fn a_port_someone_holds_is_not_free() {
         let held = TcpListener::bind("127.0.0.1:0").unwrap();

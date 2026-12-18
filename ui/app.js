@@ -2,6 +2,9 @@
 // project data goes into the page through textContent or an attribute, never
 // as HTML, since advisory titles come from the registry.
 
+// The desktop app's title bar controls; nothing in a browser.
+import "./window-chrome.js";
+
 const TOKEN = document.querySelector('meta[name="fujin-token"]').content;
 
 // Lucide icons (ISC licence), copied from lucide-react as gnom uses it

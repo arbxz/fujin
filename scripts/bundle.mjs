@@ -5,6 +5,8 @@
 //     ui/             the dashboard page (UI_DIR resolves ../ui from cli/)
 //     package.json    name and version only (cli.ts reads ../package.json)
 //
+// It also copies ui/window-chrome.js beside the app's loading page.
+//
 // The app runs it with the user's own Node, which fujin needs anyway to
 // drive npm, pnpm and yarn.
 import { build } from "esbuild";
@@ -34,6 +36,8 @@ await build({
 });
 
 await fs.cp(path.join(root, "ui"), path.join(out, "ui"), { recursive: true });
+// The loading page draws its title bar with the dashboard's own module.
+await fs.copyFile(path.join(root, "ui/window-chrome.js"), path.join(root, "apps/desktop/src/window-chrome.js"));
 const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf-8"));
 await fs.writeFile(
   path.join(out, "package.json"),

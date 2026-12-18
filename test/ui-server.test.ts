@@ -141,6 +141,21 @@ describe("fujin ui server", () => {
     }
   });
 
+  // arbxz, 2026-12-18: on Windows the caption buttons never appeared, because
+  // the script the app injected didn't run on the dashboard. Both pages now
+  // load the window chrome module themselves.
+  it("serves the window chrome module, which the dashboard and the loading page load", async () => {
+    const s = await start();
+    const res = await request(s, "/window-chrome.js");
+    assert.equal(res.status, 200);
+    assert.match(String(res.headers["content-type"]), /^text\/javascript/);
+    assert.match(res.body, /data-window-titlebar/);
+    const app = await fs.readFile(path.join(UI_DIR, "app.js"), "utf-8");
+    assert.match(app, /^import "\.\/window-chrome\.js";$/m);
+    const loader = await fs.readFile(path.join(UI_DIR, "../apps/desktop/src/index.html"), "utf-8");
+    assert.match(loader, /<script type="module" src="window-chrome\.js"><\/script>/);
+  });
+
   it("serves nothing outside its own files", async () => {
     const s = await start();
     assert.equal((await request(s, "/../package.json")).status, 404);
