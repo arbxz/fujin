@@ -25,6 +25,13 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0NTRERjM4NjUyODA2MDIKUldRQ0JpaGxPTjlVZEF0eWlnVHhaRWFuUjlCQ0ZFd1FKM2lpVHlUV2daV21STHBjc1pVUUM5WmsK",
+      "endpoints": ["https://github.com/arbxz/fujin/releases/latest/download/latest.json"]
     }
   }
 }

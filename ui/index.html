@@ -48,6 +48,7 @@
             <div class="segmented" role="tablist" aria-label="Help topics" id="help-tabs">
               <button type="button" role="tab" id="tab-assistant" aria-controls="help-assistant" aria-selected="true">Assistant</button>
               <button type="button" role="tab" id="tab-cli" aria-controls="help-cli" aria-selected="false" tabindex="-1">Command line</button>
+              <button type="button" role="tab" id="tab-updates" aria-controls="help-updates" aria-selected="false" tabindex="-1" hidden>Updates</button>
             </div>
             <span class="grow"></span>
             <button class="btn sm" type="button" id="intro-again">Show the intro</button>
@@ -96,7 +97,30 @@
               Scan and dry runs can run right there.
             </p>
           </div>
+
+          <div class="tab-body" role="tabpanel" id="help-updates" aria-labelledby="tab-updates" hidden>
+            <p class="secondary">
+              This is fujin <span class="mono" id="update-current">…</span>. Updates come from fujin's releases on GitHub,
+              and the app installs one only if it carries fujin's signature.
+            </p>
+            <div class="add-row">
+              <button class="btn sm" type="button" id="update-check"><span data-icon="refresh-cw"></span><span>Check for updates</span></button>
+              <button class="btn sm primary" type="button" id="update-install" hidden><span>Install and restart</span></button>
+            </div>
+            <p class="help" id="update-result" role="status"></p>
+            <pre class="update-notes" id="update-notes" hidden></pre>
+            <label class="check">
+              <input type="checkbox" id="update-at-launch" />
+              <span class="check-text"><span>Check when fujin opens</span><span class="help">If there's a newer version, a notice shows at the top of the window.</span></span>
+            </label>
+          </div>
         </section>
+
+        <div class="update-notice" id="update-notice" hidden>
+          <span id="update-notice-text"></span>
+          <button class="btn sm" type="button" id="update-notice-open">See the update</button>
+          <button class="icon-btn" type="button" id="update-notice-close" aria-label="Dismiss the update notice"><span data-icon="x"></span></button>
+        </div>
 
         <section class="panel" id="cmd" aria-labelledby="cmd-title" hidden>
           <div class="panel-head">

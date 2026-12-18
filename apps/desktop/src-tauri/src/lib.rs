@@ -3,8 +3,9 @@
 //! The app starts the bundled CLI's dashboard server with the user's own
 //! Node (fujin needs Node anyway, to drive npm, pnpm and yarn), waits for
 //! it on a free loopback port, then points the window at it. The dashboard
-//! page gets no Tauri access: only the bundled loading page does, and it has
-//! nothing to call. Quitting the app stops the server.
+//! page may only use the title bar controls, the folder picker and the update
+//! commands below (capabilities/dashboard.json). Quitting the app stops the
+//! server.
 
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
@@ -15,7 +16,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
@@ -37,6 +38,95 @@ struct Settings {
     config: Option<String>,
     /// Port to serve on. Default: a free one.
     port: Option<u16>,
+    /// Whether the dashboard looks for a newer fujin each time it opens.
+    /// Default: yes. Help > Updates turns it off.
+    check_for_updates: Option<bool>,
+}
+
+/// Sets one key of settings.json and keeps every other key as it was. A
+/// file that isn't a JSON object is left alone, so a hand-edited file with a
+/// typo is never overwritten.
+fn write_setting(path: &Path, key: &str, value: serde_json::Value) -> Result<(), String> {
+    let mut object = match fs::read_to_string(path) {
+        Ok(raw) => match serde_json::from_str::<serde_json::Value>(&raw) {
+            Ok(serde_json::Value::Object(map)) => map,
+            _ => return Err(format!("{} is not a JSON object, so it was left as it is", path.display())),
+        },
+        Err(_) => serde_json::Map::new(),
+    };
+    object.insert(key.to_owned(), value);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(&serde_json::Value::Object(object)).map_err(|e| e.to_string())?;
+    fs::write(path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))
+}
+
+// ---------- Updates ----------
+//
+// arbxz, 2026-12-18: the app had no way to find a newer release. These four
+// commands are the dashboard's Help > Updates tab. The updater plugin only
+// installs a build whose signature matches the public key in tauri.conf.json,
+// fetched from this repository's latest GitHub release.
+
+/// The update found by the last check, kept so "Install" installs exactly
+/// what was shown.
+struct PendingUpdate(Mutex<Option<tauri_plugin_updater::Update>>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateStatus {
+    current: String,
+    check_at_launch: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    version: String,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("settings.json"))
+}
+
+#[tauri::command]
+fn update_status(app: AppHandle) -> Result<UpdateStatus, String> {
+    let settings = read_settings(&settings_path(&app)?)?;
+    Ok(UpdateStatus {
+        current: app.package_info().version.to_string(),
+        check_at_launch: settings.check_for_updates.unwrap_or(true),
+    })
+}
+
+#[tauri::command]
+fn set_check_at_launch(app: AppHandle, enabled: bool) -> Result<(), String> {
+    write_setting(&settings_path(&app)?, "checkForUpdates", serde_json::Value::Bool(enabled))
+}
+
+/// The newer release, or None when this is the latest.
+#[tauri::command]
+async fn check_update(app: AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    let info = update.as_ref().map(|u| UpdateInfo {
+        version: u.version.clone(),
+        notes: u.body.clone(),
+        date: u.date.map(|d| d.date().to_string()),
+    });
+    *pending.0.lock().unwrap() = update;
+    Ok(info)
+}
+
+/// Downloads and installs the update the last check found, then restarts
+/// into it. Quitting stops the dashboard server, as it always does.
+#[tauri::command]
+async fn install_update(app: AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<(), String> {
+    let update = pending.0.lock().unwrap().take().ok_or("Check for updates first.")?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    app.restart();
 }
 
 fn read_settings(path: &Path) -> Result<Settings, String> {
@@ -348,7 +438,10 @@ pub fn run() {
     let app = tauri::Builder::default()
         // The folder picker behind the dashboard's "Browse" button.
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Server(Mutex::new(None)))
+        .manage(PendingUpdate(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![update_status, set_check_at_launch, check_update, install_update])
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("fujin")
@@ -453,12 +546,47 @@ mod tests {
         let permissions: Vec<&str> = file["permissions"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
         assert!(permissions.contains(&"dialog:allow-open"));
         assert!(permissions.contains(&"core:window:allow-start-dragging"));
+        let updates = ["allow-update-status", "allow-set-check-at-launch", "allow-check-update", "allow-install-update"];
         for p in &permissions {
             assert!(
-                p.starts_with("core:window:allow-") || *p == "dialog:allow-open",
+                p.starts_with("core:window:allow-") || *p == "dialog:allow-open" || updates.contains(p),
                 "unexpected dashboard permission {p}"
             );
         }
+    }
+
+    // arbxz, 2026-12-18: the updater must point at this repository's signed
+    // releases, or the app would install nothing (no key) or the wrong thing.
+    #[test]
+    fn updates_come_signed_from_fujins_own_releases() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], true);
+        let updater = &conf["plugins"]["updater"];
+        assert!(updater["pubkey"].as_str().is_some_and(|k| !k.is_empty()));
+        assert_eq!(
+            updater["endpoints"],
+            serde_json::json!(["https://github.com/arbxz/fujin/releases/latest/download/latest.json"])
+        );
+    }
+
+    #[test]
+    fn writing_a_setting_keeps_the_others() {
+        let dir = std::env::temp_dir().join(format!("fujin-write-setting-{}", std::process::id()));
+        let file = dir.join("settings.json");
+        let _ = fs::remove_dir_all(&dir);
+        // No file yet: it is created with the one key.
+        write_setting(&file, "checkForUpdates", serde_json::Value::Bool(false)).unwrap();
+        assert_eq!(read_settings(&file).unwrap().check_for_updates, Some(false));
+        // An existing file keeps its other keys.
+        fs::write(&file, r#"{"port":4810,"roots":["~/work"]}"#).unwrap();
+        write_setting(&file, "checkForUpdates", serde_json::Value::Bool(true)).unwrap();
+        let s = read_settings(&file).unwrap();
+        assert_eq!((s.port, s.roots, s.check_for_updates), (Some(4810), vec!["~/work".to_owned()], Some(true)));
+        // A file that isn't valid JSON is never overwritten.
+        fs::write(&file, "{ port: oops").unwrap();
+        assert!(write_setting(&file, "checkForUpdates", serde_json::Value::Bool(false)).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{ port: oops");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

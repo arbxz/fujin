@@ -633,6 +633,93 @@ async function browseFolder() {
   }
 }
 
+// ---------- Updates (desktop app only) ----------
+//
+// The desktop app's own commands (apps/desktop/src-tauri/src/lib.rs). A
+// browser has no updater: the CLI updates with npm, so the tab stays hidden.
+
+const desktop = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args);
+const updateEl = (id) => document.getElementById(`update-${id}`);
+const errorText = (err) => (err instanceof Error ? err.message : String(err));
+
+function showUpdate(info) {
+  updateEl("install").hidden = !info;
+  updateEl("notes").hidden = !info?.notes;
+  updateEl("notes").textContent = info?.notes ?? "";
+  if (!info) return;
+  const when = info.date ? `, released ${info.date}` : "";
+  updateEl("result").textContent = `fujin ${info.version} is available${when}.`;
+  updateEl("notice-text").textContent = `fujin ${info.version} is available.`;
+}
+
+async function checkForUpdate({ quiet = false } = {}) {
+  const button = updateEl("check");
+  button.disabled = true;
+  if (!quiet) updateEl("result").textContent = "Checking…";
+  try {
+    const info = await desktop("check_update");
+    showUpdate(info);
+    if (info) {
+      if (quiet) updateEl("notice").hidden = false;
+      else announce(`fujin ${info.version} is available`);
+    } else if (!quiet) {
+      updateEl("result").textContent = "You have the latest version.";
+    }
+  } catch (err) {
+    // A quiet check at launch never interrupts: offline is normal.
+    if (!quiet) updateEl("result").textContent = `Couldn't check for updates: ${errorText(err)}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function installUpdate() {
+  const install = updateEl("install");
+  install.disabled = true;
+  updateEl("check").disabled = true;
+  updateEl("result").textContent = "Downloading and installing… fujin restarts when it's done.";
+  try {
+    await desktop("install_update");
+  } catch (err) {
+    updateEl("result").textContent = `The update didn't install: ${errorText(err)}`;
+    install.disabled = false;
+    updateEl("check").disabled = false;
+  }
+}
+
+async function setUpUpdates() {
+  if (typeof window.__TAURI_INTERNALS__?.invoke !== "function") return;
+  let status;
+  try {
+    status = await desktop("update_status");
+  } catch {
+    return; // an app older than the updater: keep the tab hidden
+  }
+  document.getElementById("tab-updates").hidden = false;
+  updateEl("current").textContent = status.current;
+  updateEl("at-launch").checked = status.checkAtLaunch;
+  updateEl("check").addEventListener("click", () => checkForUpdate());
+  updateEl("install").addEventListener("click", installUpdate);
+  updateEl("at-launch").addEventListener("change", async (e) => {
+    const box = e.currentTarget;
+    try {
+      await desktop("set_check_at_launch", { enabled: box.checked });
+    } catch (err) {
+      box.checked = !box.checked;
+      updateEl("result").textContent = `Couldn't save that: ${errorText(err)}`;
+    }
+  });
+  updateEl("notice-open").addEventListener("click", () => {
+    updateEl("notice").hidden = true;
+    setPanel("help", true);
+    setHelpTab("updates", true);
+  });
+  updateEl("notice-close").addEventListener("click", () => {
+    updateEl("notice").hidden = true;
+  });
+  if (status.checkAtLaunch) checkForUpdate({ quiet: true });
+}
+
 async function removeFolder(folder) {
   state.removing.add(folder);
   renderMonitored();
@@ -1086,6 +1173,7 @@ document.getElementById("add-open").addEventListener("click", () => setAddOpen(f
 document.getElementById("add-cancel").addEventListener("click", () => setAddOpen(false));
 document.getElementById("add-browse").hidden = !canBrowse;
 document.getElementById("add-browse").addEventListener("click", browseFolder);
+setUpUpdates();
 document.getElementById("add-form").addEventListener("submit", addFolder);
 document.getElementById("add-form").addEventListener("keydown", (e) => {
   if (e.key === "Escape") setAddOpen(false);
@@ -1103,7 +1191,7 @@ for (const name of Object.keys(PANELS)) {
 for (const b of document.querySelectorAll("#help-tabs [role=tab]")) b.addEventListener("click", () => setHelpTab(b.id.slice(4)));
 document.getElementById("help-tabs").addEventListener("keydown", (e) => {
   if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-  const tabs = [...document.querySelectorAll("#help-tabs [role=tab]")];
+  const tabs = [...document.querySelectorAll("#help-tabs [role=tab]:not([hidden])")];
   const at = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
   const next = tabs[(at + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
   setHelpTab(next.id.slice(4), true);
