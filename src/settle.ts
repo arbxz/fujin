@@ -24,7 +24,9 @@ import type { FujinConfig, ProjectInfo } from "./types.js";
  * the newest release on the same line that has cleared the cooldown. The swap
  * goes through a temporary override, which is then removed again: the
  * lockfile keeps the older resolution because it still satisfies every range,
- * and the manifest is left with no trace of the workaround.
+ * and the manifest is left with no trace of the workaround. npm also wants a
+ * direct dependency's own range to agree with the override (mu-bus,
+ * 2026-12-22: EOVERRIDE on vite), so that is pinned and put back with it.
  *
  * The resolver does not check a forced version against its dependents' ranges,
  * so the build verification and re-audit that follow a fix are what confirm the
@@ -134,6 +136,8 @@ export interface SettleOptions {
   /** Reinstall from the manifest on disk; true on success */
   install: () => Promise<boolean>;
   now?: number;
+  /** When each version of a package was published; the registry by default */
+  publishTimes?: (name: string) => Promise<Record<string, string> | null>;
 }
 
 /**
@@ -151,6 +155,10 @@ export async function settleOnOlderReleases(
 ): Promise<string[] | null> {
   const minAgeDays = options.config.minReleaseAgeDays ?? 0;
   const now = options.now ?? Date.now();
+  const publishTimes =
+    options.publishTimes ??
+    ((name: string) =>
+      fetchPublishTimes(name, project.path, (options.config.timeouts?.audit ?? 180) * 1000));
   // package.json, or pnpm-workspace.yaml where pnpm 10 keeps overrides
   const location = await locateOverrides(project, { create: true });
   if (!location) return null;
@@ -174,11 +182,7 @@ export async function settleOnOlderReleases(
     // Two fresh versions on one line cannot share a pin.
     if (swaps.some((s) => s.key === key)) return null;
 
-    const times = await fetchPublishTimes(
-      name,
-      project.path,
-      (options.config.timeouts?.audit ?? 180) * 1000,
-    );
+    const times = await publishTimes(name);
     const pick = times && pickSettledVersion(times, version, minAgeDays, now);
     if (!pick) return null;
     swaps.push({ key, name, from: version, to: pick.version, ageDays: pick.ageDays });
@@ -187,7 +191,7 @@ export async function settleOnOlderReleases(
   if (swaps.length === 0) return null;
 
   for (const swap of swaps) block[swap.key] = swap.to;
-  await location.write(block);
+  await location.write(block, Object.fromEntries(swaps.map((s) => [s.name, s.to])));
 
   const described = swaps.map(
     (s) => `${s.name} ${s.from} -> ${s.to} (${describeAge(s.ageDays)})`,

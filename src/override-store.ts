@@ -97,8 +97,12 @@ export interface OverrideLocation {
   file: string;
   /** The block as the file holds it now; undefined when there is none yet */
   overrides: Json | undefined;
-  /** Replace the block, leaving the rest of the file as it was */
-  write(next: Json): Promise<void>;
+  /**
+   * Replace the block, leaving the rest of the file as it was. `pins` are the
+   * exact versions among `next`: npm refuses an override that disagrees with a
+   * direct dependency's own range, so there each pin is written to both.
+   */
+  write(next: Json, pins?: Record<string, string>): Promise<void>;
   /** Put the file back exactly as it was read */
   restore(): Promise<void>;
 }
@@ -129,6 +133,19 @@ function createJsonSlot(pkg: Json, project: ProjectInfo): JsonSlot | null {
   if (project.packageManager !== "pnpm") return null;
   if (pkg.pnpm === undefined) pkg.pnpm = {};
   return isRecord(pkg.pnpm) ? { container: pkg.pnpm, key: "overrides" } : null;
+}
+
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
+
+/** Set every direct dependency named in `pins` to its pinned version. */
+function pinDirectDependencies(pkg: Json, pins: Record<string, string>): void {
+  for (const field of DEPENDENCY_FIELDS) {
+    const block = pkg[field];
+    if (!isRecord(block)) continue;
+    for (const [name, version] of Object.entries(pins)) {
+      if (name in block) block[name] = version;
+    }
+  }
 }
 
 function yamlLocation(file: string, raw: string): OverrideLocation | null {
@@ -196,8 +213,9 @@ export async function locateOverrides(
   return {
     file: manifest,
     overrides: existing,
-    async write(next) {
+    async write(next, pins = {}) {
       container[key] = next;
+      if (project.packageManager === "npm") pinDirectDependencies(pkg, pins);
       await fs.writeFile(manifest, formatJson(raw, pkg));
     },
     async restore() {

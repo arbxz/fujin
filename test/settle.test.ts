@@ -161,6 +161,45 @@ describe("settleOnOlderReleases", () => {
     assert.deepEqual(JSON.parse(raw), manifest);
   });
 
+  // mu-bus, 2026-12-22: a critical vite advisory was held because npm answers
+  // EOVERRIDE when an override disagrees with the range package.json asks for.
+  it("pins a direct dependency to the same version for npm, then puts the range back", async () => {
+    const manifest = { name: "p", devDependencies: { vite: "^8.3.0", oxlint: "^1.0.0" } };
+    const p = { ...(await project(manifest)), packageManager: "npm" as const };
+    const file = path.join(p.path, "package.json");
+    const seen: Record<string, unknown>[] = [];
+    const lockAfterFix = JSON.stringify({
+      lockfileVersion: 3,
+      packages: { "node_modules/vite": { version: "8.4.5" } },
+    });
+
+    const result = await settleOnOlderReleases(
+      p,
+      [{ name: "vite", version: "8.4.5", publishedAt: ago(1.3), ageDays: 1.3 }],
+      {
+        config: { ...DEFAULT_CONFIG, minReleaseAgeDays: 3 },
+        lockAfterFix,
+        install: async () => {
+          seen.push(JSON.parse(await fs.readFile(file, "utf-8")) as Record<string, unknown>);
+          return true;
+        },
+        now: NOW,
+        publishTimes: async () => ({ "8.4.4": ago(7), "8.4.5": ago(1.3) }),
+      },
+    );
+    assert.deepEqual(result, ["vite 8.4.5 -> 8.4.4 (7.0d old)"]);
+
+    assert.deepEqual(seen, [
+      {
+        name: "p",
+        devDependencies: { vite: "8.4.4", oxlint: "^1.0.0" },
+        overrides: { vite: "8.4.4" },
+      },
+      manifest,
+    ]);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf-8")), manifest);
+  });
+
   it("refuses for a package manager with no override block", async () => {
     const p = { ...(await project({ name: "p" })), packageManager: "yarn" as const };
     const result = await settleOnOlderReleases(
