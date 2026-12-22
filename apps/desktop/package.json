@@ -1,7 +1,7 @@
 {
   "name": "@fujin/desktop",
   "private": true,
-  "version": "2.4.2",
+  "version": "2.4.3",
   "description": "fujin's dashboard in its own window",
   "type": "module",
   "scripts": {

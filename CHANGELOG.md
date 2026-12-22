@@ -5,6 +5,16 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.4.3] - 2026-12-22
+
+### Fixed
+
+- npm projects: when the release cooldown holds a fix, fujin can now fall back
+  to an older, settled release of a direct dependency. npm used to refuse the
+  temporary override (EOVERRIDE), so the fix stayed on hold.
+- Untracked files no longer make fujin skip a project, unless one is a manifest
+  or lockfile the fix would write. They stay where they are.
+
 ## [2.4.2] - 2026-12-18
 
 ### Changed
@@ -119,6 +129,7 @@ covers what carries over.
   `settings.json` from `com.arbxz.depstorm`. The old files are left in place.
 - `*.depstorm-backup` files from an interrupted run still count as fujin's.
 
+[2.4.3]: https://github.com/arbxz/fujin/releases/tag/v2.4.3
 [2.4.2]: https://github.com/arbxz/fujin/releases/tag/v2.4.2
 [2.4.1]: https://github.com/arbxz/fujin/releases/tag/v2.4.1
 [2.4.0]: https://github.com/arbxz/fujin/releases/tag/v2.4.0
