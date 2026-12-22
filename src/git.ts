@@ -1,5 +1,7 @@
+import path from "node:path";
 import { simpleGit, type SimpleGit } from "simple-git";
 import consola from "consola";
+import { FIX_TOUCHED_FILES } from "./fix.js";
 import { isBackupFile } from "./types.js";
 import type {
   ProjectInfo,
@@ -110,6 +112,17 @@ export async function ensureCleanTree(
     renamed.length > 0;
 
   if (!dirty) return { ok: true };
+
+  // Untracked files stay put through a branch switch, are never staged, and
+  // `git stash push` leaves them behind anyway. Only one the fix itself would
+  // write (a manifest or lockfile) is at risk.
+  const untrackedOnly = notAdded.length === status.files.filter((f) => !ours(f.path)).length;
+  if (untrackedOnly && !notAdded.some((f) => (FIX_TOUCHED_FILES as readonly string[]).includes(path.basename(f)))) {
+    consola.info(
+      `${project.name}: Leaving ${String(notAdded.length)} untracked file(s) where they are`,
+    );
+    return { ok: true };
+  }
 
   const changed = [
     ...staged.map((f) => `  S ${f}`),

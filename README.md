@@ -606,6 +606,8 @@ YAML are read.
 `git clean` and never reverts files it did not change — a failed fix restores
 only `package.json` and the lockfile. A dirty working tree is stashed only with
 your consent; unattended runs skip such projects unless `autoStash` is enabled.
+Untracked files don't count as dirty, unless one is a manifest or lockfile the
+fix would write; fujin leaves them where they are.
 Any stash it creates is tracked by commit SHA and popped by identity, so your
 own stashes are never disturbed.
 

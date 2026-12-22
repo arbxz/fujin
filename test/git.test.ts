@@ -82,6 +82,29 @@ describe("ensureCleanTree", () => {
     );
   });
 
+  // zap-webapp, 2026-12-22: one untracked .claude/launch.json kept a fix from
+  // running. A fix never stages, stashes or reverts such a file.
+  it("goes ahead when only unrelated files are untracked", async () => {
+    const dir = createRepo();
+    writeFile(dir, "launch.json", "{}\n");
+
+    const result = await ensureCleanTree(projectInfo(dir), testConfig({ autoStash: false }));
+
+    assert.equal(result.ok, true);
+    assert.equal(result.stash, undefined);
+    assert.equal(stashCount(dir), 0);
+    assert.equal(readFile(dir, "launch.json").trim(), "{}");
+  });
+
+  it("still skips when an untracked file is one the fix would write", async () => {
+    const dir = createRepo();
+    writeFile(dir, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+
+    const result = await ensureCleanTree(projectInfo(dir), testConfig({ autoStash: false }));
+
+    assert.equal(result.ok, false);
+  });
+
   it("stashes when autoStash is enabled and reports a handle", async () => {
     const dir = createRepo();
     writeFile(dir, "src.js", "work in progress\n");
