@@ -39,6 +39,7 @@ const ICONS = {
   "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
 };
 
@@ -69,6 +70,7 @@ const state = {
   cli: null, // { command, args, discovery } for the fujin CLI
   commands: [], // the server's catalogue, src/commands.ts
   introSeen: true,
+  assistants: { connected: [], recent: [] }, // from /api/assistants
   cmd: { id: "scan", values: {}, running: null }, // running: AbortController
 };
 
@@ -351,6 +353,9 @@ function gitChips(p) {
 
 function renderRow(p) {
   const busy = state.busy.get(p.id);
+  const helper = assistantOn(p.id);
+  // A fix has the project on its own branch, so an audit now would describe that.
+  const fixing = helper?.tool === "apply_fix";
   const open = state.open.has(p.id);
   const g = p.git;
   const detailsId = `d-${p.id}`;
@@ -376,7 +381,7 @@ function renderRow(p) {
     { class: "row" },
     h("span", { class: `level ${p.level}`, role: "img", "aria-label": LEVEL_TEXT[p.level], title: LEVEL_TEXT[p.level] }),
     h("div", { class: "body" }, title, sub),
-    h("div", { class: "facts" }, ...adviceChips(p), ...gitChips(p)),
+    h("div", { class: "facts" }, helper ? chip(`${helper.client}: ${WORK[helper.tool]?.short ?? "working"}`, "accent", "bot") : null, ...adviceChips(p), ...gitChips(p)),
     h(
       "div",
       { class: "actions" },
@@ -388,7 +393,7 @@ function renderRow(p) {
           "data-action": "refresh",
           "aria-label": `Refresh git status of ${p.name}`,
           title: "Refresh git (fetches origin)",
-          disabled: !!busy || !g,
+          disabled: !!busy || !g || fixing,
           onclick: () => act(p.id, "refresh"),
         },
         icon(busy === "refresh" ? "loader-circle" : "refresh-cw", busy === "refresh" ? "spin" : ""),
@@ -401,7 +406,7 @@ function renderRow(p) {
           "data-action": "audit",
           "aria-label": `Audit ${p.name}`,
           title: p.workspaceRoot ? "Audited through its workspace root" : "Audit dependencies",
-          disabled: !!busy || !!p.workspaceRoot,
+          disabled: !!busy || !!p.workspaceRoot || fixing,
           onclick: () => act(p.id, "audit"),
         },
         icon(busy === "audit" ? "loader-circle" : "scan-search", busy === "audit" ? "spin" : ""),
@@ -848,7 +853,7 @@ function renderCliHelp() {
 
 // ---------- Panels ----------
 
-const PANELS = { help: "help-open", cmd: "cmd-open" };
+const PANELS = { help: "help-open", cmd: "cmd-open", activity: "activity-open" };
 
 function setPanel(name, open) {
   for (const [id, button] of Object.entries(PANELS)) {
@@ -857,12 +862,19 @@ function setPanel(name, open) {
     const was = !panel.hidden;
     panel.hidden = !show;
     document.getElementById(button).setAttribute("aria-expanded", String(show));
-    if (was && !show && id === name) document.getElementById(button).focus();
+    if (was && !show && id === name) {
+      renderAssistantChip();
+      // The assistant may have left while its panel was open, and its chip with it.
+      const back = document.getElementById(button);
+      (back.hidden ? document.getElementById("help-open") : back).focus();
+    }
   }
   if (!open) return;
   if (name === "help") {
     renderAssist();
     renderCliHelp();
+  } else if (name === "activity") {
+    renderActivity();
   } else {
     renderCommands();
   }
@@ -879,6 +891,222 @@ function setHelpTab(tab, focus = false) {
     document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
     if (on && focus) b.focus();
   }
+}
+
+// ---------- Assistants connected over MCP ----------
+
+// Every tool in src/mcp-tools.ts: while it runs, on a row, and once done.
+// `changes` marks the ones that leave the page's data out of date.
+const WORK = {
+  list_projects: { now: () => "Reading projects", did: () => "Read the project list" },
+  project_status: { now: (n) => `Reading ${n}`, did: (n) => `Read ${n}`, short: "reading" },
+  refresh_project: { now: (n) => `Fetching ${n}`, did: (n) => `Fetched ${n}`, short: "fetching", changes: true },
+  audit_project: { now: (n) => `Auditing ${n}`, did: (n) => `Audited ${n}`, short: "auditing", changes: true },
+  audit_all: {
+    now: (_, e) => (e.total ? `Auditing, ${e.done} of ${e.total}` : "Auditing projects"),
+    did: () => "Audited projects",
+    changes: true,
+  },
+  list_folders: { now: () => "Reading folders", did: () => "Read the added folders" },
+  add_folder: { now: () => "Adding a folder", did: () => "Added a folder", changes: true, card: true },
+  remove_folder: { now: () => "Removing a folder", did: () => "Removed a folder", changes: true, card: true },
+  preview_fix: { now: (n) => `Previewing a fix on ${n}`, did: (n) => `Previewed a fix on ${n}`, short: "previewing a fix" },
+  apply_fix: { now: (n) => `Fixing ${n}`, did: (n) => `Ran a fix on ${n}`, short: "fixing", changes: true, card: true, stays: true },
+};
+const doing = (e) => WORK[e.tool]?.now(e.project?.name ?? "a project", e) ?? "Working";
+const didWhat = (e) => WORK[e.tool]?.did(e.project?.name ?? "a project") ?? e.tool;
+
+function assistantOn(projectId) {
+  for (const a of state.assistants.connected) {
+    const e = a.current.find((c) => c.project?.id === projectId);
+    if (e) return { client: a.client, tool: e.tool };
+  }
+  return null;
+}
+
+/** An element's text, touched only when it changes, so nothing flickers */
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function renderAssistantChip() {
+  const { connected } = state.assistants;
+  const chipEl = document.getElementById("activity-open");
+  const work = connected.flatMap((a) => a.current);
+  const names = [...new Set(connected.map((a) => a.client))];
+  const who = names.length === 0 ? "No assistant" : names.length === 1 ? names[0] : `${names.length} assistants`;
+  // Kept while its panel is open, so the button that closes it stays put.
+  chipEl.hidden = connected.length === 0 && document.getElementById("activity").hidden;
+  setText(document.getElementById("activity-label"), work.length ? `${who}: ${doing(work[0])}` : who);
+  const label = connected.length
+    ? `${names.join(" and ")} connected. ${work.length ? work.map(doing).join(". ") : "Idle"}. Assistant activity`
+    : "No assistant connected. Assistant activity";
+  if (chipEl.getAttribute("aria-label") !== label) {
+    chipEl.setAttribute("aria-label", label);
+    chipEl.title = label;
+  }
+  const look = work.length ? "busy" : "idle";
+  if (chipEl.dataset.look !== look) {
+    chipEl.dataset.look = look;
+    document.getElementById("activity-icon").replaceChildren(icon(work.length ? "loader-circle" : "bot", work.length ? "spin" : ""));
+  }
+}
+
+function renderActivity() {
+  const { connected, recent } = state.assistants;
+  document.getElementById("activity-body").replaceChildren(
+    connected.length
+      ? h(
+          "ul",
+          { class: "activity" },
+          ...connected.map((a) =>
+            h(
+              "li",
+              {},
+              icon("bot"),
+              h("b", {}, a.client),
+              h("span", { class: "what" }, a.current.length ? a.current.map(doing).join(" · ") : "Connected, idle"),
+              h("span", { class: "muted when" }, `since ${clock(a.connectedAt)}`),
+            ),
+          ),
+        )
+      : h("p", { class: "secondary" }, "No assistant is connected right now."),
+    ...(recent.length
+      ? [
+          h("h3", { class: "sub" }, "Lately"),
+          h(
+            "ul",
+            { class: "activity" },
+            ...recent.map((e) =>
+              h(
+                "li",
+                {},
+                icon(e.ok ? "check" : "circle-alert"),
+                h("span", { class: "what" }, didWhat(e), e.detail ? h("span", { class: "secondary" }, ` · ${tildify(e.detail)}`) : null),
+                h("span", { class: "muted when" }, `${e.client}, ${clock(e.endedAt)}`),
+              ),
+            ),
+          ),
+        ]
+      : []),
+  );
+}
+
+function clock(iso) {
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+const CARD_MS = 8000;
+
+/** A card for a call that changed something. A fix's card waits to be closed. */
+function showNotice(e) {
+  const box = document.getElementById("notices");
+  const detail = e.detail ? tildify(e.detail) : "";
+  const title = `${e.client}: ${e.ok ? didWhat(e) : `${doing(e)} failed`}`;
+  const p = e.project && state.projects.find((x) => x.id === e.project.id);
+  let timer;
+  const close = () => {
+    clearTimeout(timer);
+    card.remove();
+  };
+  const card = h(
+    "div",
+    { class: "notice", role: "group", "aria-label": title },
+    icon(e.ok ? "bot" : "circle-alert"),
+    h("div", { class: "notice-text" }, h("b", {}, title), detail ? h("span", { class: "secondary" }, detail) : null),
+    p ? h("button", { class: "btn sm", type: "button", onclick: () => (close(), showProject(p.id)) }, "Show") : null,
+    h("button", { class: "icon-btn", type: "button", "aria-label": `Dismiss: ${title}`, onclick: close }, icon("x")),
+  );
+  if (!WORK[e.tool]?.stays) {
+    const start = () => (timer = setTimeout(close, CARD_MS));
+    const hold = () => clearTimeout(timer);
+    card.addEventListener("pointerenter", hold);
+    card.addEventListener("focusin", hold);
+    card.addEventListener("pointerleave", start);
+    card.addEventListener("focusout", start);
+    start();
+  }
+  box.append(card);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  announce(`${title}. ${detail}`);
+}
+
+function showProject(id) {
+  state.open.add(id);
+  state.filter = document.getElementById("filter").value = "";
+  setView("all");
+  const row = document.querySelector(`.project[data-id="${CSS.escape(id)}"]`);
+  row?.scrollIntoView({ block: "center" });
+  row?.querySelector('[data-action="toggle"]').focus();
+}
+
+/** Bring in what the assistant changed, redrawing only the rows that differ */
+async function syncProjects() {
+  const data = await api("/api/state");
+  const before = state.projects;
+  const same = before.length === data.projects.length && before.every((p, i) => p.id === data.projects[i].id);
+  state.projects = data.projects;
+  state.monitored = data.monitored || [];
+  if (!same) return renderAll();
+  data.projects.forEach((p, i) => {
+    if (JSON.stringify(p) !== JSON.stringify(before[i])) updateRow(p.id);
+  });
+  renderHero();
+}
+
+const POLL_MS = 2000;
+let seen = null; // ids of finished calls; null until the first answer
+let auditedSoFar = "";
+
+async function pollAssistants() {
+  const next = await api("/api/assistants");
+  const was = state.assistants;
+  if (JSON.stringify(next) === JSON.stringify(was) && seen) return;
+  const marked = () => new Set(state.assistants.connected.flatMap((a) => a.current.map((c) => c.project?.id)).filter(Boolean));
+  const rowsBefore = marked();
+  state.assistants = next;
+
+  // What finished before this page opened is history, not news.
+  const fresh = seen ? next.recent.filter((e) => !seen.has(e.id)) : [];
+  seen = new Set(next.recent.map((e) => e.id));
+  const progress = next.connected.flatMap((a) => a.current.filter((c) => c.tool === "audit_all").map((c) => `${c.id}:${c.done}`)).join();
+  const stale = fresh.some((e) => WORK[e.tool]?.changes) || (progress && progress !== auditedSoFar);
+  auditedSoFar = progress;
+  if (stale) await syncProjects();
+
+  for (const id of new Set([...rowsBefore, ...marked()])) updateRow(id);
+  renderAssistantChip();
+  if (!document.getElementById("activity").hidden) renderActivity();
+  const names = (s) => [...new Set(s.connected.map((a) => a.client))];
+  const joined = names(next).filter((n) => !names(was).includes(n));
+  if (joined.length) announce(`${joined.join(" and ")} connected`);
+  // Oldest first, so the newest card is last.
+  for (const e of fresh.reverse()) if (WORK[e.tool]?.card) showNotice(e);
+}
+
+function watchAssistants() {
+  let timer;
+  let busy = false;
+  const tick = async () => {
+    clearTimeout(timer);
+    if (busy || document.hidden) return;
+    busy = true;
+    let wait = POLL_MS;
+    try {
+      await pollAssistants();
+    } catch {
+      // fujin itself has stopped or restarted: nothing here can be vouched for.
+      const had = state.assistants.connected.length > 0;
+      state.assistants = { connected: [], recent: state.assistants.recent };
+      renderAssistantChip();
+      if (had) renderList();
+      wait = POLL_MS * 5;
+    }
+    busy = false;
+    timer = setTimeout(tick, wait);
+  };
+  document.addEventListener("visibilitychange", tick);
+  void tick();
 }
 
 // ---------- Commands ----------
@@ -1199,6 +1427,10 @@ document.getElementById("help-tabs").addEventListener("keydown", (e) => {
   const next = tabs[(at + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
   setHelpTab(next.id.slice(4), true);
 });
+document.getElementById("activity-setup").addEventListener("click", () => {
+  setHelpTab("assistant");
+  setPanel("help", true);
+});
 document.getElementById("cli-to-cmd").addEventListener("click", () => setPanel("cmd", true));
 document.getElementById("intro-again").addEventListener("click", openIntro);
 document.getElementById("cmd-run").addEventListener("click", runCommand);
@@ -1225,6 +1457,7 @@ document.getElementById("list").replaceChildren(
 load()
   .then(() => {
     renderToolbarButtons();
+    watchAssistants();
     if (!state.introSeen) openIntro();
   })
   .catch((err) => {

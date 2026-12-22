@@ -312,9 +312,15 @@ export async function cliMode() {
       Object.assign(console, new Console({ stdout: process.stderr, stderr: process.stderr }));
       const config = await buildConfig(opts);
       const projects = await getProjects(config, opts);
-      const [{ Workspace }, { createMcpServer, shutdown }, { StdioServerTransport }] = await Promise.all([
+      const [
+        { Workspace },
+        { createMcpServer, shutdown },
+        { defaultPresenceDir, Presence },
+        { StdioServerTransport },
+      ] = await Promise.all([
         import("./workspace.js"),
         import("./mcp-server.js"),
+        import("./presence.js"),
         import("@modelcontextprotocol/sdk/server/stdio.js"),
       ]);
       const ws = await Workspace.open({
@@ -322,8 +328,12 @@ export async function cliMode() {
         config,
         ...(opts.cache === false ? { cachePath: null } : {}),
       });
-      const server = createMcpServer(ws, version, { readOnly: opts.readOnly === true });
-      const stop = shutdown(() => server.close(), (code) => process.exit(code));
+      const presence = new Presence(defaultPresenceDir());
+      const server = createMcpServer(ws, version, { readOnly: opts.readOnly === true, presence });
+      const stop = shutdown(async () => {
+        await presence.close();
+        await server.close();
+      }, (code) => process.exit(code));
       server.onclose = stop;
       process.stdin.once("close", stop);
       process.once("SIGINT", stop).once("SIGTERM", stop);

@@ -5,6 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowedHost, defaultCachePath, startUiServer, UI_DIR, type Collectors, type UiServer } from "../src/ui-server.js";
+import { Presence } from "../src/presence.js";
 import { projectId, type ProjectStatus } from "../src/status.js";
 import { fakes, projects } from "./helpers/status-fakes.js";
 import {
@@ -561,5 +562,32 @@ describe("first-run steps", () => {
 
     const bad = await request(first, "/api/prefs", { method: "POST", token: TOKEN, body: '{"introSeen":"no"}' });
     assert.equal(bad.status, 400);
+  });
+});
+
+describe("fujin ui assistants", () => {
+  it("says who is connected, to a caller with the token only", async () => {
+    const dir = tempDir();
+    const p = new Presence(dir);
+    p.open({ name: "claude-code" });
+    const s = await startUiServer({
+      projects,
+      config: testConfig({ scanDepth: 2 }),
+      token: TOKEN,
+      cachePath: null,
+      monitoredPath: null,
+      prefsPath: null,
+      presenceDir: dir,
+      collect: { ...fakes([]), discover: undefined },
+    });
+    servers.push(s);
+    assert.equal((await request(s, "/api/assistants")).status, 403);
+    p.begin("audit_all").end(true, "2 audited");
+    await p.close();
+    const r = await request(s, "/api/assistants", { token: TOKEN });
+    assert.equal(r.status, 200);
+    const body = JSON.parse(r.body);
+    assert.deepEqual(body.connected, []);
+    assert.equal(body.recent[0].client, "Claude Code");
   });
 });

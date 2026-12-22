@@ -239,7 +239,8 @@ claude mcp add fujin -- node /path/to/fujin/dist/index.js mcp --root ~/projects
 ```
 
 It has the same projects, cache and added folders as `fujin ui`, so an
-audit run from either one shows in both. The tools list projects, show one in
+audit run from either one shows in both. While an assistant is connected, the
+dashboard's title bar names it and says what it is doing. The tools list projects, show one in
 full, refresh git and CI, run audits and add or remove watched folders.
 `preview_fix` and `apply_fix` run `fujin run`'s pipeline on one project, as a
 dry run or for real: the fix lands on a local `audit-fix/<date>` branch with

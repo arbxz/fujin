@@ -21,6 +21,9 @@
           <span>fujin</span>
         </div>
         <span class="grow"></span>
+        <button class="btn sm assistant" id="activity-open" type="button" aria-expanded="false" aria-controls="activity" hidden>
+          <span class="assistant-icon" id="activity-icon"></span><span class="label truncate" id="activity-label"></span>
+        </button>
         <span class="updated muted" id="updated"></span>
         <div class="segmented theme" role="group" aria-label="Theme" id="theme">
           <button type="button" data-theme-choice="system" aria-pressed="true" title="Match the system"><span data-icon="monitor"></span><span class="sr-only">Match the system</span></button>
@@ -75,7 +78,7 @@
               </li>
             </ol>
             <div id="assist-body"></div>
-            <p class="help">Audits it runs show here the next time the page loads.</p>
+            <p class="help">While it's connected, its name shows in the title bar with what it's doing. Its audits show here as they finish.</p>
           </div>
 
           <div class="tab-body" role="tabpanel" id="help-cli" aria-labelledby="tab-cli" hidden>
@@ -121,6 +124,16 @@
           <button class="btn sm" type="button" id="update-notice-open">See the update</button>
           <button class="icon-btn" type="button" id="update-notice-close" aria-label="Dismiss the update notice"><span data-icon="x"></span></button>
         </div>
+
+        <section class="panel" id="activity" aria-labelledby="activity-title" hidden>
+          <div class="panel-head">
+            <h2 id="activity-title">Assistant activity</h2>
+            <span class="grow"></span>
+            <button class="btn sm" type="button" id="activity-setup">Setup</button>
+            <button class="icon-btn" type="button" id="activity-close" aria-label="Close assistant activity"><span data-icon="x"></span></button>
+          </div>
+          <div id="activity-body"></div>
+        </section>
 
         <section class="panel" id="cmd" aria-labelledby="cmd-title" hidden>
           <div class="panel-head">
@@ -218,6 +231,7 @@
         <button class="btn sm primary" type="button" id="intro-next"><span>Next</span><span data-icon="arrow-right"></span></button>
       </div>
     </dialog>
+    <div class="notices" id="notices"></div>
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" id="announce"></div>
   </body>
 </html>

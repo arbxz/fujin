@@ -15,6 +15,7 @@ import {
   runsInApp,
 } from "./commands.js";
 import { defaultPrefsPath, isTheme, readPrefs, writePrefs } from "./prefs.js";
+import { defaultPresenceDir, readAssistants } from "./presence.js";
 import type { FujinConfig, ProjectInfo } from "./types.js";
 import { Workspace, WorkspaceError, type Collectors } from "./workspace.js";
 
@@ -69,6 +70,8 @@ export interface UiServerOptions {
   monitoredPath?: string | null;
   /** The page's theme; null keeps it in memory */
   prefsPath?: string | null;
+  /** Where running `fujin mcp` processes say what they are doing; null for none */
+  presenceDir?: string | null;
   /** Shown in the Assistant panel; left out, the panel says how to find it */
   mcp?: McpLaunch;
   /** How the Commands panel starts this CLI; left out, nothing runs from the page */
@@ -100,6 +103,7 @@ export function allowedHost(host: string | undefined, port: number): boolean {
 export async function startUiServer(opts: UiServerOptions): Promise<UiServer> {
   const token = opts.token ?? randomBytes(24).toString("hex");
   const prefsPath = opts.prefsPath === undefined ? defaultPrefsPath() : opts.prefsPath;
+  const presenceDir = opts.presenceDir === undefined ? defaultPresenceDir() : opts.presenceDir;
   const ws = await Workspace.open(opts);
   let prefs = await readPrefs(prefsPath);
 
@@ -169,6 +173,11 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServer> {
         commands: COMMANDS,
         projects,
       });
+    }
+
+    // Polled every couple of seconds, so it stays apart from the heavier state.
+    if (req.method === "GET" && url.pathname === "/api/assistants") {
+      return send(res, 200, await readAssistants(presenceDir));
     }
 
     if (req.method === "POST" && url.pathname === "/api/prefs") {

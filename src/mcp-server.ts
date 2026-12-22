@@ -4,12 +4,14 @@ import {
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
   ListToolsRequestSchema,
+  type CallToolRequest,
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import consola, { type ConsolaReporter } from "consola";
 import { runPendingCleanups } from "./cleanup.js";
 import { canAttemptFix } from "./fix.js";
 import { runPipeline } from "./pipeline.js";
+import type { Job, Presence } from "./presence.js";
 import { mapWithLimit } from "./semaphore.js";
 import { FIX_TOOLS, TOOLS, type ToolDef } from "./mcp-tools.js";
 import {
@@ -239,6 +241,36 @@ export interface McpServerOptions {
   readOnly?: boolean;
   /** For tests: what runs the pipeline */
   pipeline?: PipelineRunner;
+  /** Tells an open dashboard who is connected and what they are doing */
+  presence?: Presence;
+}
+
+/** What came of a call, in a few words, for the dashboard */
+export function outcome(tool: string, result: CallToolResult): string {
+  if (result.isError) return result.content[0]?.type === "text" ? result.content[0].text : "Failed";
+  // Our own answer, built by json() below in the same call.
+  const data = result.structuredContent as any;
+  const advisories = (n: number) => `${n} ${n === 1 ? "advisory" : "advisories"}`;
+  switch (tool) {
+    case "audit_project":
+      return data.advisories?.error ? "The audit failed" : advisories(data.advisories?.total ?? 0);
+    case "audit_all":
+      return `${data.audited} audited`;
+    case "add_folder":
+      return data.folder;
+    case "preview_fix":
+      return data.projects?.[0]?.wouldFix ? "A fix would go ahead" : "Nothing would change";
+    case "apply_fix": {
+      const p = data.projects?.[0];
+      if (p?.fixBranch) return `${advisories(p.fix?.fixedCount ?? 0)} fixed on ${p.fixBranch}, not pushed`;
+      if (p?.reverted) return "The fix broke the build, so it was undone";
+      if (p?.advisories?.total === 0) return "No open advisories";
+      if (p?.fix?.applied) return `${advisories(p.fix.fixedCount ?? 0)} fixed, not committed`;
+      return `Not fixed: ${p?.advisories?.error ?? p?.gitSkippedReason ?? p?.fix?.skippedReason ?? "nothing to fix"}`;
+    }
+    default:
+      return "";
+  }
 }
 
 export function createMcpServer(ws: Workspace, version: string, options: McpServerOptions = {}): Server {
@@ -255,6 +287,8 @@ export function createMcpServer(ws: Workspace, version: string, options: McpServ
   // One fix at a time: two runs over the same repository would branch and
   // commit on top of each other.
   let running: string | null = null;
+  const presence = options.presence;
+  server.oninitialized = () => presence?.open(server.getClientVersion());
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: PROMPTS }));
@@ -268,11 +302,28 @@ export function createMcpServer(ws: Workspace, version: string, options: McpServ
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name } = request.params;
+    const job = presence?.begin(name);
+    try {
+      const result = await callTool(request, extra, job);
+      job?.end(!result.isError, outcome(name, result));
+      return result;
+    } catch (err) {
+      job?.end(false, err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  });
+
+  type Extra = Parameters<Parameters<typeof server.setRequestHandler<typeof CallToolRequestSchema>>[1]>[1];
+
+  async function callTool(request: CallToolRequest, extra: Extra, job: Job | undefined): Promise<CallToolResult> {
+    const { name } = request.params;
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     // After a sync, so a project another process just added can be named.
     const pick = async () => {
       await ws.list();
-      return ws.find(text(args, "project"));
+      const p = ws.find(text(args, "project"));
+      job?.project(p);
+      return p;
     };
     try {
       switch (name) {
@@ -299,9 +350,11 @@ export function createMcpServer(ws: Workspace, version: string, options: McpServ
           const todo = args.only_unaudited === true ? all.filter((p) => !p.audit) : all;
           const token = request.params._meta?.progressToken;
           let done = 0;
+          job?.progress(done, todo.length);
           await mapWithLimit(todo, 3, async (p) => {
             await ws.audit(p.id);
             done += 1;
+            job?.progress(done, todo.length);
             if (token !== undefined) {
               await extra
                 .sendNotification({
@@ -383,7 +436,7 @@ export function createMcpServer(ws: Workspace, version: string, options: McpServ
       if (err instanceof WorkspaceError) return fail(err.message);
       throw err;
     }
-  });
+  }
 
   return server;
 }

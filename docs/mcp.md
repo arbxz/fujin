@@ -10,7 +10,7 @@ fixes through the same pipeline as `fujin run`.
 The dashboard's work happens in Node, not in the page, so `fujin mcp` does
 the same work itself. It doesn't need the dashboard open or paired.
 
-Both front ends sit on `src/workspace.ts`, and both share two files:
+Both front ends sit on `src/workspace.ts`, and they share these files:
 
 - `~/.cache/fujin/ui.json` (`%LOCALAPPDATA%\fujin\ui.json` on
   Windows): audit and CI results. Each entry carries a
@@ -19,9 +19,27 @@ Both front ends sit on `src/workspace.ts`, and both share two files:
 - `~/.config/fujin/monitored.json`: folders added by hand. Each process
   rereads it before it lists projects, so a folder added from the page shows
   up for the assistant and the other way round.
+- `~/.cache/fujin/assistants/`: one small file per running `fujin mcp`, saying
+  which client started it, what it is doing and its last 20 calls
+  (`src/presence.ts`). The dashboard reads the folder every two seconds while
+  its window is visible.
 
-The page reads the cache when it loads, so an audit the assistant ran shows
-after a reload.
+## What the dashboard shows
+
+While an assistant is connected, its name is in the title bar, with what it is
+doing: "Claude Code: Fixing my-app". The project it is working on carries the
+same mark in the list, and that project's refresh and audit buttons are off
+during a fix. Audits it runs appear as they finish.
+
+Click the name for who is connected and their latest calls.
+
+A card appears in the corner only when an assistant changed something: a fix
+finished, or a folder was added or removed. A folder's card goes after eight
+seconds. A fix's card stays until you close it, since it names the branch to
+review. Reads and audits never raise a card.
+
+A server that is killed can't say goodbye, so its name also goes when its
+process has ended or it has been silent for 45 seconds.
 
 ## Connecting
 
@@ -75,6 +93,9 @@ The assistant picks the tools; you ask in plain words. Some that work well:
 
 ## If it doesn't show up
 
+- **It works, but its name isn't in the title bar:** the client started an
+  older fujin. Restart the client so it starts `fujin mcp` again, and check
+  that its setup line points at the version you updated.
 - **Claude Code:** `claude mcp list` should list `fujin` as connected. If
   it says failed, run the command it shows in a terminal: an error about
   Node's version or a missing file means a path in the setup is wrong.
