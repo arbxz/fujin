@@ -20,6 +20,7 @@ const ICONS = {
   "loader-circle": '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
   "arrow-up": '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   "arrow-down": '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  "arrow-down-to-line": '<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
   tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   "circle-alert": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
@@ -61,10 +62,10 @@ const state = {
   view: "all",
   filter: "",
   open: new Set(),
-  busy: new Map(), // id -> "audit" | "refresh"
+  busy: new Map(), // id -> "audit" | "refresh" | "pull"
   // A disabled button drops focus; this puts it back when the work ends.
   refocus: new Map(), // id -> data-action
-  bulk: null, // "audit" | "refresh"
+  bulk: null, // "audit" | "refresh" | "pull"
   theme: "system",
   mcp: null, // { command, args } for `fujin mcp`
   cli: null, // { command, args, discovery } for the fujin CLI
@@ -171,8 +172,10 @@ function replaceProject(next) {
   if (i >= 0) state.projects[i] = next;
 }
 
+/** Resolves to what a pull did; nothing for the other kinds */
 async function act(id, kind) {
   if (state.busy.has(id)) return;
+  let pulled;
   const row = document.querySelector(`.project[data-id="${CSS.escape(id)}"]`);
   const action = row?.contains(document.activeElement) ? document.activeElement.dataset.action : null;
   if (action) state.refocus.set(id, action);
@@ -181,7 +184,16 @@ async function act(id, kind) {
   const p = state.projects.find((x) => x.id === id);
   try {
     const next = await api(`/api/projects/${id}/${kind}`, "POST");
-    replaceProject(next);
+    if (kind === "pull") {
+      // Every project in the repository moved with it.
+      for (const q of next.projects) {
+        replaceProject(q);
+        if (q.id !== id) updateRow(q.id);
+      }
+      pulled = next.result;
+    } else {
+      replaceProject(next);
+    }
     if (kind === "audit") {
       const a = next.audit;
       announce(
@@ -189,16 +201,27 @@ async function act(id, kind) {
           ? `${p.name}: audit failed`
           : `${p.name}: ${plural(a?.totalCount ?? 0, "advisory", "advisories")}`,
       );
-    } else if (!state.bulk) {
+    } else if (kind === "refresh" && !state.bulk) {
       announce(`${p.name}: git status refreshed`);
     }
   } catch (err) {
-    announce(`${p.name}: ${err.message}`);
+    if (kind === "pull") pulled = { outcome: "failed", reason: err.message, commits: 0, lockfiles: [] };
+    else announce(`${p.name}: ${err.message}`);
   } finally {
     state.busy.delete(id);
     updateRow(id);
     renderHero();
   }
+  return pulled;
+}
+
+/** One project a pull can start from for each repository */
+function pullTargets() {
+  const byRepo = new Map();
+  for (const p of state.projects) {
+    if (p.git && p.gitRoot && (!byRepo.has(p.gitRoot) || p.path === p.gitRoot)) byRepo.set(p.gitRoot, p);
+  }
+  return [...byRepo.values()];
 }
 
 async function bulk(kind) {
@@ -207,19 +230,88 @@ async function bulk(kind) {
   renderToolbarButtons();
   // Workspace members are audited through their root, so auditing them again
   // would only repeat the same lockfile.
-  const ids = state.projects
-    .filter((p) => kind !== "audit" || !p.workspaceRoot)
-    .map((p) => p.id);
+  const ids = (kind === "pull" ? pullTargets() : state.projects.filter((p) => kind !== "audit" || !p.workspaceRoot)).map(
+    (p) => p.id,
+  );
+  const pulls = [];
   const limit = kind === "audit" ? 3 : 4;
   let next = 0;
   const worker = async () => {
-    while (next < ids.length) await act(ids[next++], kind);
+    while (next < ids.length) {
+      const id = ids[next++];
+      const result = await act(id, kind);
+      if (result) pulls.push({ project: state.projects.find((p) => p.id === id), result });
+    }
   };
   await Promise.all(Array.from({ length: limit }, worker));
   state.bulk = null;
   renderToolbarButtons();
   renderAll();
+  if (kind === "pull") return showPulls(pulls);
   announce(kind === "audit" ? "Finished auditing every project" : "Git status refreshed for every project");
+}
+
+// ---------- Pull ----------
+
+function pullText(p, r) {
+  if (r.outcome === "pulled") {
+    const install = r.lockfiles.length ? `. ${r.lockfiles.join(", ")} changed: run ${p.packageManager} install` : "";
+    return `${plural(r.commits, "commit")} on ${r.branch}${install}`;
+  }
+  return r.outcome === "current" ? "Already up to date" : r.reason;
+}
+
+function showPulls(pulls) {
+  const of = (outcome) =>
+    pulls.filter((x) => x.project && x.result.outcome === outcome).sort((a, b) => a.project.name.localeCompare(b.project.name));
+  const twice = (name) => pulls.filter((x) => x.project?.name === name).length > 1;
+  const groups = [
+    ["Failed", of("failed"), "circle-alert"],
+    ["Pulled", of("pulled"), "check"],
+    ["Skipped, nothing changed", of("skipped"), "arrow-right"],
+  ];
+  const summary = [
+    `${of("pulled").length} pulled`,
+    `${of("current").length} already up to date`,
+    of("skipped").length ? `${of("skipped").length} skipped` : null,
+    of("failed").length ? `${of("failed").length} failed` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  document.getElementById("pulls-body").replaceChildren(
+    h("p", {}, h("b", {}, `${summary}.`)),
+    ...groups
+      .filter(([, items]) => items.length)
+      .flatMap(([title, items, mark]) => [
+        h("h3", { class: "sub" }, title),
+        h(
+          "ul",
+          { class: "activity" },
+          ...items.map(({ project, result }) =>
+            h("li", {}, icon(mark), h("span", { class: "what" }, h("b", {}, project.name), " ", twice(project.name) ? h("span", { class: "mono secondary" }, `${tildify(project.path)} `) : null, h("span", { class: "secondary" }, pullText(project, result)))),
+          ),
+        ),
+      ]),
+  );
+  document.getElementById("pulls").hidden = false;
+  document.getElementById("main").scrollTo({ top: 0 });
+  announce(`Pull finished: ${summary}`);
+  // The button that started it was disabled meanwhile, which dropped focus.
+  if (document.activeElement === document.body) document.getElementById("pulls-title").focus();
+}
+
+async function pullOne(id) {
+  const result = await act(id, "pull");
+  const p = state.projects.find((x) => x.id === id);
+  if (!result || !p) return;
+  const title = { pulled: "Pulled", current: "Nothing to pull", skipped: "Not pulled", failed: "Pull failed" }[result.outcome];
+  const problem = result.outcome === "failed" || result.outcome === "skipped";
+  showCard({
+    title: `${p.name}: ${title}`,
+    detail: pullText(p, result),
+    mark: problem ? "circle-alert" : "check",
+    stays: problem || result.lockfiles.length > 0,
+  });
 }
 
 // ---------- Derived ----------
@@ -398,6 +490,22 @@ function renderRow(p) {
         },
         icon(busy === "refresh" ? "loader-circle" : "refresh-cw", busy === "refresh" ? "spin" : ""),
       ),
+      // Only where the last fetch found something, and while it runs.
+      (g?.behind && !p.workspaceRoot) || busy === "pull"
+        ? h(
+            "button",
+            {
+              class: "icon-btn",
+              type: "button",
+              "data-action": "pull",
+              "aria-label": `Pull ${p.name}`,
+              title: `Pull ${plural(g.behind, "commit")} into ${g.branch}`,
+              disabled: !!busy || fixing,
+              onclick: () => pullOne(p.id),
+            },
+            icon(busy === "pull" ? "loader-circle" : "arrow-down-to-line", busy === "pull" ? "spin" : ""),
+          )
+        : null,
       h(
         "button",
         {
@@ -506,7 +614,8 @@ function updateRow(id) {
   }
   const next = renderRow(p);
   old.replaceWith(next);
-  if (focused) next.querySelector(`[data-action="${focused}"]`)?.focus();
+  // A pull button goes once there is nothing left to pull.
+  if (focused) (next.querySelector(`[data-action="${focused}"]`) ?? next.querySelector('[data-action="toggle"]')).focus();
 }
 
 function renderList() {
@@ -524,7 +633,9 @@ function renderList() {
 function renderToolbarButtons() {
   const audit = document.getElementById("audit-all");
   const refresh = document.getElementById("refresh-all");
-  audit.disabled = refresh.disabled = !!state.bulk;
+  const pull = document.getElementById("pull-all");
+  audit.disabled = refresh.disabled = pull.disabled = !!state.bulk;
+  pull.lastElementChild.textContent = state.bulk === "pull" ? "Pulling…" : "Pull all";
   audit.lastElementChild.textContent = state.bulk === "audit" ? "Auditing…" : "Audit all";
   refresh.lastElementChild.textContent = state.bulk === "refresh" ? "Refreshing…" : "Refresh git";
   document.getElementById("updated").textContent = state.bulk ? "" : `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
@@ -1000,10 +1111,17 @@ const CARD_MS = 8000;
 
 /** A card for a call that changed something. A fix's card waits to be closed. */
 function showNotice(e) {
+  showCard({
+    title: `${e.client}: ${e.ok ? didWhat(e) : `${doing(e)} failed`}`,
+    detail: e.detail ? tildify(e.detail) : "",
+    mark: e.ok ? "bot" : "circle-alert",
+    project: e.project && state.projects.find((x) => x.id === e.project.id),
+    stays: WORK[e.tool]?.stays,
+  });
+}
+
+function showCard({ title, detail, mark, project: p, stays }) {
   const box = document.getElementById("notices");
-  const detail = e.detail ? tildify(e.detail) : "";
-  const title = `${e.client}: ${e.ok ? didWhat(e) : `${doing(e)} failed`}`;
-  const p = e.project && state.projects.find((x) => x.id === e.project.id);
   let timer;
   const close = () => {
     clearTimeout(timer);
@@ -1012,12 +1130,12 @@ function showNotice(e) {
   const card = h(
     "div",
     { class: "notice", role: "group", "aria-label": title },
-    icon(e.ok ? "bot" : "circle-alert"),
+    icon(mark),
     h("div", { class: "notice-text" }, h("b", {}, title), detail ? h("span", { class: "secondary" }, detail) : null),
     p ? h("button", { class: "btn sm", type: "button", onclick: () => (close(), showProject(p.id)) }, "Show") : null,
     h("button", { class: "icon-btn", type: "button", "aria-label": `Dismiss: ${title}`, onclick: close }, icon("x")),
   );
-  if (!WORK[e.tool]?.stays) {
+  if (!stays) {
     const start = () => (timer = setTimeout(close, CARD_MS));
     const hold = () => clearTimeout(timer);
     card.addEventListener("pointerenter", hold);
@@ -1310,7 +1428,7 @@ function introSteps() {
       title: "Welcome to fujin",
       body: () => [
         h("p", {}, "fujin watches the dependencies of every project in your folders: open advisories, branches, work not yet pushed, and CI."),
-        h("p", {}, "This window only reads. It never installs, commits or pushes anything in your projects."),
+        h("p", {}, "It changes your files only when you press a pull button, which moves a branch forward to match origin. It never installs, commits or pushes."),
       ],
     },
     {
@@ -1408,6 +1526,11 @@ setUpUpdates();
 document.getElementById("add-form").addEventListener("submit", addFolder);
 document.getElementById("add-form").addEventListener("keydown", (e) => {
   if (e.key === "Escape") setAddOpen(false);
+});
+document.getElementById("pull-all").addEventListener("click", () => bulk("pull"));
+document.getElementById("pulls-close").addEventListener("click", () => {
+  document.getElementById("pulls").hidden = true;
+  document.getElementById("pull-all").focus();
 });
 document.getElementById("refresh-all").addEventListener("click", () => bulk("refresh"));
 for (const b of document.querySelectorAll("#theme button")) b.addEventListener("click", () => setTheme(b.dataset.themeChoice));

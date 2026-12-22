@@ -4,7 +4,7 @@
  * line the page shows and a line the server runs come from the same code.
  *
  * Only commands that cannot change a project run from the page: `scan`, and
- * `run` or `release` with --dry-run. Everything else is built for copying
+ * `run`, `pull` or `release` with --dry-run. Everything else is built for copying
  * into a terminal, where a person starts it.
  */
 
@@ -72,6 +72,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     flags: [
       { name: "dry-run", kind: "toggle", label: "Dry run", help: "List what would be released", default: true },
       { name: "yes", kind: "toggle", label: "Don't ask before releasing", writes: true },
+    ],
+  },
+  {
+    id: "pull",
+    summary: "Fast-forward each project's current branch from its upstream.",
+    discovery: true,
+    runs: "dry-run",
+    flags: [
+      { name: "dry-run", kind: "toggle", label: "Dry run", help: "Fetch and list what would be pulled", default: true },
     ],
   },
   {

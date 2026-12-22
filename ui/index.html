@@ -39,6 +39,9 @@
         <button class="btn sm" id="refresh-all" type="button">
           <span data-icon="refresh-cw"></span><span class="label">Refresh git</span>
         </button>
+        <button class="btn sm" id="pull-all" type="button">
+          <span data-icon="arrow-down-to-line"></span><span class="label">Pull all</span>
+        </button>
         <button class="btn sm primary" id="audit-all" type="button">
           <span data-icon="scan-search"></span><span class="label">Audit all</span>
         </button>
@@ -132,7 +135,16 @@
             <button class="btn sm" type="button" id="activity-setup">Setup</button>
             <button class="icon-btn" type="button" id="activity-close" aria-label="Close assistant activity"><span data-icon="x"></span></button>
           </div>
-          <div id="activity-body"></div>
+          <div class="panel-list" id="activity-body"></div>
+        </section>
+
+        <section class="panel" id="pulls" aria-labelledby="pulls-title" hidden>
+          <div class="panel-head">
+            <h2 id="pulls-title" tabindex="-1">Pull results</h2>
+            <span class="grow"></span>
+            <button class="icon-btn" type="button" id="pulls-close" aria-label="Close pull results"><span data-icon="x"></span></button>
+          </div>
+          <div class="panel-list" id="pulls-body"></div>
         </section>
 
         <section class="panel" id="cmd" aria-labelledby="cmd-title" hidden>
@@ -213,7 +225,7 @@
         <h2 class="list-title" id="list-title">Projects</h2>
         <div class="list" id="list" aria-busy="true" aria-labelledby="list-title"></div>
         <p class="foot muted">
-          Never changes your projects. Ahead and behind compare with the last fetch; “Refresh git” fetches from origin.
+          “Refresh git” fetches from origin and changes no files. “Pull all” also moves each branch forward to match, and skips any project where that isn’t simple.
           Audits use your fujin config’s ignore rules.
         </p>
       </main>

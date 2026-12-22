@@ -25,8 +25,9 @@ export { defaultCachePath, type Collectors } from "./workspace.js";
  * The local server behind `fujin ui`. It listens on loopback only and
  * every API call must carry the token printed into the page, so another
  * site open in the same browser cannot read the status or trigger audits.
- * Nothing it serves changes a project: the heaviest action is an audit, or
- * one of the read-only commands in commands.ts (scan, or a dry run).
+ * One thing it serves changes a project: a pull, which only fast-forwards the
+ * branch a repository is on (pull.ts). The commands in commands.ts run only
+ * where they are read-only (scan, or a dry run).
  * Besides its cache it writes the folders the user chose to monitor and the
  * page's preferences.
  */
@@ -219,9 +220,10 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServer> {
       return runCommand(req, res);
     }
 
-    const m = /^\/api\/projects\/([A-Za-z0-9_-]+)\/(refresh|audit)$/.exec(url.pathname);
+    const m = /^\/api\/projects\/([A-Za-z0-9_-]+)\/(refresh|audit|pull)$/.exec(url.pathname);
     if (req.method === "POST" && m) {
       if (!ws.has(m[1])) return send(res, 404, { error: "Unknown project" });
+      if (m[2] === "pull") return send(res, 200, await ws.pull(m[1], { presenceDir }));
       return send(res, 200, m[2] === "refresh" ? await ws.refresh(m[1]) : await ws.audit(m[1]));
     }
 

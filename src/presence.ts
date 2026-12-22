@@ -229,3 +229,17 @@ export async function readAssistants(dir: string | null, now = Date.now()): Prom
   out.recent.splice(RECENT_LIMIT);
   return out;
 }
+
+/** The assistant fixing a project inside `gitRoot` now, if there is one */
+export async function fixingIn(dir: string | null, gitRoot: string): Promise<string | null> {
+  const root = path.resolve(gitRoot);
+  for (const a of (await readAssistants(dir)).connected) {
+    for (const e of a.current) {
+      if (e.tool !== "apply_fix" || !e.project) continue;
+      // A project's id is its path (projectId in status.ts).
+      const at = Buffer.from(e.project.id, "base64url").toString();
+      if (at === root || at.startsWith(root + path.sep)) return a.client;
+    }
+  }
+  return null;
+}

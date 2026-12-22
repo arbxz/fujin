@@ -8,6 +8,7 @@ import {
   releaseRepository,
   type ReleasePlan,
 } from "./release.js";
+import type { RepoPull } from "./pull.js";
 import {
   DEFAULT_CONFIG,
   type FujinConfig,
@@ -235,4 +236,28 @@ export async function actionInit(): Promise<void> {
   consola.info(
     "Reports contain absolute paths and build output — keep them out of version control.",
   );
+}
+
+/** What `fujin pull` did, one line per repository that is not simply up to date */
+export function reportPulls(pulls: RepoPull[], dryRun: boolean): { failed: number } {
+  const count = { pulled: 0, current: 0, skipped: 0, failed: 0 };
+  const names = pulls.map((p) => p.project.name);
+  for (const { project, result } of pulls) {
+    count[result.outcome] += 1;
+    const twice = names.indexOf(project.name) !== names.lastIndexOf(project.name);
+    const name = twice ? `${project.name} (${project.path})` : project.name;
+    if (result.outcome === "pulled") {
+      const n = `${result.commits} commit${result.commits === 1 ? "" : "s"}`;
+      const install = result.lockfiles.length > 0 ? `; ${result.lockfiles.join(", ")} changed, so run ${project.packageManager} install` : "";
+      consola.success(`${name}: ${dryRun ? "would pull" : "pulled"} ${n} on ${result.branch}${install}`);
+    } else if (result.outcome === "skipped") {
+      consola.info(`${name}: skipped. ${result.reason}`);
+    } else if (result.outcome === "failed") {
+      consola.error(`${name}: ${result.reason}`);
+    }
+  }
+  consola.info(
+    `${count.pulled} ${dryRun ? "to pull" : "pulled"}, ${count.current} already up to date, ${count.skipped} skipped, ${count.failed} failed`,
+  );
+  return { failed: count.failed };
 }

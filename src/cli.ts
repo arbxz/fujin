@@ -8,6 +8,7 @@ import {
   defaultFixBranch,
   findProjectsWithBranch,
   listProjects,
+  reportPulls,
   runMerge,
   runPush,
   runRelease,
@@ -22,6 +23,7 @@ import {
   parsePositiveInt,
 } from "./options.js";
 import { runPipeline } from "./pipeline.js";
+import { pullAll } from "./pull.js";
 import { confirm, promptBranchSelection } from "./prompt.js";
 import { scheduleTask } from "./scheduler.js";
 import { SEVERITIES } from "./types.js";
@@ -149,6 +151,25 @@ export async function cliMode() {
       actionScan(projects);
     });
 
+  discoveryOptions(program.command("pull"))
+    .description("Fast-forward every project's current branch from its upstream")
+    .option("--dry-run", "Fetch and report what would be pulled, without pulling")
+    .action(async (opts) => {
+      const config = await buildConfig(opts);
+      const projects = await getProjects(config, opts);
+      const { defaultPresenceDir } = await import("./presence.js");
+      const pulls = await pullAll(projects, {
+        dryRun: opts.dryRun === true,
+        presenceDir: defaultPresenceDir(),
+      });
+      if (pulls.length === 0) {
+        consola.warn("No projects in git found.");
+        return;
+      }
+      const { failed } = reportPulls(pulls, opts.dryRun === true);
+      if (failed > 0) process.exitCode = EXIT_OPERATIONAL_FAILURE;
+    });
+
   discoveryOptions(program.command("push"))
     .description("Push fix branches to origin")
     .option("--fix-branch <name>", "Fix branch name", defaultFixBranch())
@@ -262,7 +283,7 @@ export async function cliMode() {
 
   discoveryOptions(program.command("ui"))
     .description(
-      "Open a local, read-only dashboard of every project's dependencies and branches",
+      "Open a local dashboard of every project's dependencies and branches",
     )
     .option("--port <number>", "Port to listen on (127.0.0.1 only)", parsePositiveInt)
     .option("--no-open", "Do not open a browser")

@@ -8,6 +8,7 @@ import {
   readMonitored,
   writeMonitored,
 } from "./monitored.js";
+import { pullRepo, type PullOptions, type PullResult } from "./pull.js";
 import { mapWithLimit, Semaphore } from "./semaphore.js";
 import {
   attentionLevel,
@@ -26,7 +27,8 @@ import { writeFileAtomic } from "./write-file.js";
  * about each: git state, the last audit and the last CI run. Both front ends
  * use it, and both share the results cache and the monitored list on disk,
  * so an audit run from an assistant shows up on the dashboard and the other
- * way round. Nothing here changes a project; the heaviest action is an audit.
+ * way round. The one thing here that changes a project is pull(), which only
+ * fast-forwards the branch it is on (pull.ts).
  */
 
 /** Where audit results are kept between runs, per platform. */
@@ -55,6 +57,7 @@ export interface Collectors {
   audit: typeof auditProject;
   ci: typeof collectCi;
   discover: (folder: string, config: FujinConfig) => Promise<ProjectInfo[]>;
+  pull: (gitRoot: string, options: PullOptions) => Promise<PullResult>;
 }
 
 export interface WorkspaceOptions {
@@ -104,6 +107,7 @@ export class Workspace {
       audit: auditProject,
       ci: collectCi,
       discover: (folder, config) => discoverProjects([folder], config),
+      pull: pullRepo,
     };
     for (const [key, fn] of Object.entries(opts.collect ?? {})) {
       if (fn) (this.collect as unknown as Record<string, unknown>)[key] = fn;
@@ -206,6 +210,29 @@ export class Workspace {
       ci: ci === undefined ? current?.ci : ci,
     };
     return this.store(id, next);
+  }
+
+  /**
+   * Fast-forward the project's repository, then read git state again for every
+   * project in it: a monorepo's members move together.
+   */
+  async pull(id: string, options: PullOptions = {}): Promise<{ result: PullResult; projects: Decorated[] }> {
+    const gitRoot = this.state.get(id)?.gitRoot;
+    if (!this.byId.has(id)) throw new WorkspaceError(404, "Unknown project");
+    if (!gitRoot) throw new WorkspaceError(400, "That project is not in git.");
+    const result = await this.collect.pull(gitRoot, options);
+    const together = [...this.state.values()].filter((s) => s.gitRoot === gitRoot);
+    const projects = await mapWithLimit(together, 4, async (s) => {
+      const project = this.byId.get(s.id);
+      if (!project) return this.decorate(s);
+      const fresh = await this.collect.status(project);
+      // Read after the wait, so an audit that finished meanwhile is kept.
+      const now = this.state.get(s.id) ?? s;
+      const next = { ...fresh, audit: now.audit, auditedAt: now.auditedAt, ci: now.ci };
+      if (this.byId.has(s.id)) this.state.set(s.id, next);
+      return this.decorate(next);
+    });
+    return { result, projects };
   }
 
   /** Run the package manager's audit, three at a time across all callers. */

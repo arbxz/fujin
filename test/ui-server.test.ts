@@ -591,3 +591,41 @@ describe("fujin ui assistants", () => {
     assert.equal(body.recent[0].client, "Claude Code");
   });
 });
+
+describe("fujin ui pull", () => {
+  it("pulls a repository and answers with every project in it", async () => {
+    const pulled: string[] = [];
+    const root = projects[0].path;
+    const base = fakes([]);
+    const s = await startUiServer({
+      projects,
+      config: testConfig({ scanDepth: 2 }),
+      token: TOKEN,
+      cachePath: null,
+      monitoredPath: null,
+      prefsPath: null,
+      presenceDir: null,
+      collect: {
+        ...base,
+        // Both projects live in one repository.
+        status: async (p, o) => ({ ...(await base.status!(p, o)), gitRoot: root }),
+        pull: async (gitRoot) => {
+          pulled.push(gitRoot);
+          return { outcome: "pulled", branch: "main", commits: 3, lockfiles: [] };
+        },
+      },
+    });
+    servers.push(s);
+    const url = `/api/projects/${projectId(projects[1].path)}/pull`;
+    assert.equal((await request(s, url, { method: "POST" })).status, 403, "needs the token");
+    assert.deepEqual(pulled, []);
+    await request(s, `/api/projects/${projectId(projects[1].path)}/audit`, { method: "POST", token: TOKEN });
+    const r = await request(s, url, { method: "POST", token: TOKEN });
+    assert.equal(r.status, 200);
+    const body = JSON.parse(r.body);
+    assert.deepEqual(pulled, [root]);
+    assert.equal(body.result.commits, 3);
+    assert.deepEqual(body.projects.map((p: { name: string }) => p.name), ["alpha", "beta"]);
+    assert.equal(body.projects[1].audit.totalCount, 2, "keeps the last audit");
+  });
+});

@@ -37,7 +37,8 @@ everything you set up carries over:
 - **Ignore list** — Record consciously accepted advisories, with a mandatory reason and an optional expiry
 - **Cron Scheduling** — Run audits on a schedule, with overlapping runs prevented
 - **Reporting** — Console summary + JSON and HTML reports, with linked advisories and a suggested next command
-- **Dashboard** — `fujin ui` opens a local, read-only page of every project's advisories, branch, unpushed work and CI
+- **Pull everything** — `fujin pull`, or **Pull all** in the dashboard, fast-forwards every project and says why it left any alone
+- **Dashboard** — `fujin ui` opens a local page of every project's advisories, branch, unpushed work and CI
 - **MCP server** — `fujin mcp` lets an assistant read the same status, run audits, and preview and apply fixes on a local branch through the same pipeline as `fujin run`
 - **Dry Run** — See exactly what would happen without changing anything
 - **Interrupt-safe** — Ctrl+C unwinds the branch, stash and backups instead of abandoning them
@@ -177,6 +178,27 @@ Discover projects without running audits.
 fujin scan --root ./my-projects
 ```
 
+### `pull`
+
+Bring every project up to date with its remote in one go.
+
+```bash
+fujin pull --root ~/projects --dry-run   # fetch, and list what would be pulled
+fujin pull --root ~/projects
+```
+
+It fetches each repository and moves the branch it is on forward to match its
+upstream. It never merges, rebases, stashes or switches branches. A repository
+is left as it was, with the reason, when it has uncommitted changes, when its
+branch has split from its upstream, has no upstream or is a detached checkout,
+when an assistant is fixing it, or when a pulled file would replace one of yours
+that git doesn't track, such as an ignored `.env`.
+
+It doesn't install anything, and the project's git hooks don't run, since a
+post-merge hook often installs. Projects whose lockfile changed are named, so
+you know where to run an install. The exit code is non-zero only when a
+repository could not be fetched or updated; a skipped one doesn't count.
+
 ### `ui`
 
 Open a local dashboard of every project fujin finds: its advisories by
@@ -188,13 +210,14 @@ fujin ui --root ~/projects           # opens http://127.0.0.1:4710/
 fujin ui -c fujin.json --port 4800 --no-open
 ```
 
-It never changes a project. Opening it reads each repository's git state and shows the
+Only its pull buttons change your files. Opening it reads each repository's git state and shows the
 audit results from the last session; nothing touches the network until you
 ask. **Audit** runs the same audit as `run` (with your ignore rules), three
 projects at a time. **Refresh git** runs `git fetch --no-tags origin` so ahead
 and behind are current, and asks the GitHub CLI (`gh`) for the latest run if
-it is installed and signed in. Nothing is fixed, committed, merged or pushed
-from the page.
+it is installed and signed in. **Pull all**, and the pull button on each project
+that is behind, do what [`fujin pull`](#pull) does and list what was pulled and
+what was left alone. Nothing is fixed, committed or pushed from the page.
 
 **Add folder** monitors a repository that is not under your roots: give a
 full path (`~` works) to a project or to a folder holding several, and
@@ -214,8 +237,8 @@ light, dark, or whatever the system uses; the choice is kept in
 `~/.config/fujin/prefs.json`, so the desktop app remembers it too.
 
 **Commands** builds a fujin command line with its options and the
-dashboard's folders filled in. `scan`, `run --dry-run` and `release
---dry-run` run in the page, with their output streamed into the panel and a
+dashboard's folders filled in. `scan`, `run --dry-run`, `pull
+--dry-run` and `release --dry-run` run in the page, with their output streamed into the panel and a
 Stop button; the server runs only those, with no shell and no stdin, one at a
 time. Lines that can commit, push, merge or release are for copying into a
 terminal. **Help** has two tabs: **Assistant** shows how to connect Claude
@@ -648,7 +671,7 @@ read anything the dashboard shows, and start the server with `--read-only` if
 it should not change projects at all.
 
 **The dashboard's Commands panel starts the CLI.** Only `scan`, `run
---dry-run` and `release --dry-run` run from the page, and the server checks
+--dry-run`, `pull --dry-run` and `release --dry-run` run from the page, and the server checks
 that itself (`src/commands.ts`) rather than trusting the page. Options go to
 the CLI as separate arguments with no shell, a text value can't start with a
 dash, and the request needs the page's token like every other API call. A dry
