@@ -88,10 +88,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Both Mac builds share one runner, one after the other. As two jobs,
+          # 2.4.3 and 2.5.0 each lost one to GitHub's shortage of Macs: a job
+          # no runner picks up within 15 minutes is cancelled.
           - platform: macos-latest
             args: --target aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
+            then: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
           - platform: windows-latest
@@ -130,6 +132,20 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseDraft: true
           args: ${{ matrix.args }}
+      - name: The second build on this runner
+        if: matrix.then
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          args: ${{ matrix.then }}
 
   publish:
     needs: [prepare, desktop]
