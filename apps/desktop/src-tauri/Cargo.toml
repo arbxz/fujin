@@ -1,6 +1,6 @@
 [package]
 name = "fujin-desktop"
-version = "2.5.0"
+version = "2.6.0"
 description = "fujin's dashboard in its own window"
 authors = ["arbxz"]
 edition = "2021"

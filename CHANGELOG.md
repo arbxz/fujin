@@ -5,7 +5,43 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.6.0] - 2026-12-22
+
+Versions 2.4.3 and 2.5.0 were tagged but never published, because their Mac
+builds were cancelled. This release includes everything in them.
+
+### Added
+
+- Pull all: one button brings every project's current branch up to date with
+  its remote, and a project with something to pull has its own button too.
+  fujin only fast-forwards. A project with uncommitted changes, commits on both sides, no
+  upstream branch or a fix in progress is left alone, and the results say why.
+  `fujin pull` does the same from a terminal, and `fujin pull --dry-run` shows
+  what it would do.
+- The title bar shows when an assistant is connected through `fujin mcp`: its
+  name, and what it is doing while it works. The project it is working on
+  carries the same mark, and clicking the name lists its latest calls.
+- A card appears when an assistant finishes a fix, naming the branch to review,
+  or adds or removes a folder.
+
+### Changed
+
+- Audits an assistant runs appear in the dashboard as they finish, without a
+  reload.
+
+### Fixed
+
+- npm projects: when the release cooldown holds a fix, fujin can now fall back
+  to an older, settled release of a direct dependency. npm used to refuse the
+  temporary override (EOVERRIDE), so the fix stayed on hold.
+- Untracked files no longer make fujin skip a project, unless one is a manifest
+  or lockfile the fix would write. They stay where they are.
+
+After updating, restart your assistant so it starts the new `fujin mcp`.
+
 ## [2.5.0] - 2026-12-22
+
+Never published. Included in 2.6.0.
 
 ### Added
 
@@ -23,6 +59,8 @@ section for a version as that release's notes.
 After updating, restart your assistant so it starts the new `fujin mcp`.
 
 ## [2.4.3] - 2026-12-22
+
+Never published. Included in 2.6.0.
 
 ### Fixed
 
