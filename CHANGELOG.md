@@ -5,6 +5,23 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.5.0] - 2026-12-22
+
+### Added
+
+- The title bar shows when an assistant is connected through `fujin mcp`: its
+  name, and what it is doing while it works. The project it is working on
+  carries the same mark, and clicking the name lists its latest calls.
+- A card appears when an assistant finishes a fix, naming the branch to review,
+  or adds or removes a folder.
+
+### Changed
+
+- Audits an assistant runs appear in the dashboard as they finish, without a
+  reload.
+
+After updating, restart your assistant so it starts the new `fujin mcp`.
+
 ## [2.4.3] - 2026-12-22
 
 ### Fixed
