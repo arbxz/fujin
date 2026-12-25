@@ -24,6 +24,8 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
+      - name: Images, videos and other heavy files
+        run: node scripts/check-media.mjs
       - name: Version went up
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: node scripts/check-version.mjs --base origin/main --head HEAD --file package.json --file apps/desktop/package.json
