@@ -5,6 +5,13 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.6.1] - 2026-12-25
+
+### Changed
+
+- Pushes and CI now check for heavy images, videos and other binaries. Nothing
+  changes in the app or the command line.
+
 ## [2.6.0] - 2026-12-22
 
 Versions 2.4.3 and 2.5.0 were tagged but never published, because their Mac
