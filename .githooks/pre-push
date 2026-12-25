@@ -16,6 +16,9 @@ for s in typecheck check lint test build; do
   fi
 done
 
+echo "pre-push: checking images, videos and other heavy files"
+node scripts/check-media.mjs
+
 zero=0000000000000000000000000000000000000000
 desktop=no
 # git passes "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin

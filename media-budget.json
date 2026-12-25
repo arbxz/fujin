@@ -1,0 +1,16 @@
+{
+  "allow": [
+    {
+      "path": "apps/desktop/icon.png",
+      "reason": "Already over budget when the check was added on 2026-12-25; not reviewed yet"
+    },
+    {
+      "path": "apps/desktop/installer/images/wix-dialog.bmp",
+      "reason": "Already over budget when the check was added on 2026-12-25; not reviewed yet"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/icon.png",
+      "reason": "Already over budget when the check was added on 2026-12-25; not reviewed yet"
+    }
+  ]
+}
