@@ -50,6 +50,13 @@ describe("fujin mcp tools", () => {
     assert.equal(client.getServerVersion()?.version, "9.9.9");
   });
 
+  it("tells the assistant about gnom and Kodo only when they are here", async () => {
+    const alone = await connect([], { neighbours: [] });
+    assert.doesNotMatch(alone.client.getInstructions() ?? "", /gnom|Kodo/);
+    const both = await connect([], { neighbours: ["gnom", "kodo"], readOnly: true });
+    assert.match(both.client.getInstructions() ?? "", /only read and audit[^]*gnom[^]*Kodo/);
+  });
+
   it("offers nothing that changes a project when read-only", async () => {
     const { client, call } = await connect([], { readOnly: true });
     const { tools } = await client.listTools();
