@@ -5,6 +5,17 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.7.1] - 2026-12-29
+
+Versions 2.6.2 and 2.7.0 were not published on their own. This release includes
+everything in them: the Other apps tab in Help, and advice to assistants on
+using fujin with gnom and Kodo.
+
+### Changed
+
+- The dashboard takes its colours, type and controls from the styles shared
+  with the other Shadowscript apps. It looks the same as before.
+
 ## [2.7.0] - 2026-12-29
 
 ### Added
