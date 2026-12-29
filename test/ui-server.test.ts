@@ -1,4 +1,5 @@
 import { after, describe, it } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -120,6 +121,27 @@ describe("fujin ui server", () => {
     assert.match(String(res.headers["content-security-policy"]), /default-src 'self'/);
     assert.equal((await request(s, "/app.js")).status, 200);
     assert.equal((await request(s, "/styles.css")).status, 200);
+  });
+
+  it("serves every stylesheet the page links", async () => {
+    const s = await start();
+    const { body } = await request(s, "/");
+    const sheets = [...body.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => String(m[1]));
+    assert.deepEqual(sheets, ["/sheet/tokens.css", "/sheet/parts.css", "/styles.css"]);
+    for (const sheet of sheets) {
+      const res = await request(s, sheet);
+      assert.equal(res.status, 200, sheet);
+      assert.match(String(res.headers["content-type"]), /text\/css/);
+    }
+  });
+
+  it("keeps the shared styles as unedited copies from arbxz/shadowscript-theme", async () => {
+    for (const file of ["tokens.css", "parts.css"]) {
+      const css = await fs.readFile(path.join(UI_DIR, "sheet", file), "utf8");
+      const cut = css.indexOf("\n");
+      const hash = createHash("sha256").update(css.slice(cut + 1)).digest("hex");
+      assert.ok(css.slice(0, cut).includes(`sha256:${hash}`), `${file} was edited here`);
+    }
   });
 
   it("serves the favicon as unaltered PNG bytes", async () => {

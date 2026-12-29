@@ -40,6 +40,9 @@ const STATIC: Record<string, string> = {
   "/app.js": "app.js",
   "/window-chrome.js": "window-chrome.js",
   "/styles.css": "styles.css",
+  // Shared with the other products, copied from arbxz/shadowscript-theme
+  "/sheet/tokens.css": "sheet/tokens.css",
+  "/sheet/parts.css": "sheet/parts.css",
   "/fujin.png": "fujin.png",
   "/fujin-128.png": "fujin-128.png",
   // Self-hosted, so the page needs no network: Familjen Grotesk and Geist Mono (OFL)

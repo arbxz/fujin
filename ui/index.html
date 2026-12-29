@@ -10,6 +10,8 @@
     <!-- Fetched with the page, so the text is drawn once, in its own font -->
     <link rel="preload" href="/fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/sheet/tokens.css" />
+    <link rel="stylesheet" href="/sheet/parts.css" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -47,7 +49,7 @@
         </button>
       </header>
 
-      <main class="scroll loading" id="main">
+      <main class="scroll numbered loading" id="main">
         <section class="panel" id="help" aria-labelledby="help-title" hidden>
           <div class="panel-head">
             <h2 id="help-title">Help</h2>
@@ -222,7 +224,7 @@
           <ul id="monitored-list"></ul>
         </div>
 
-        <h2 class="list-title" id="list-title">Projects</h2>
+        <h2 class="list-title kicker" id="list-title">Projects</h2>
         <div class="list" id="list" aria-busy="true" aria-labelledby="list-title"></div>
         <p class="foot muted">
           “Refresh git” fetches from origin and changes no files. “Pull all” also moves each branch forward to match, and skips any project where that isn’t simple.

@@ -1,8 +1,7 @@
-/* fujin ui: the drafting sheet from arbxz/oriie (design-system/oriie/MASTER.md).
-   Warm paper, ink, 1px hairlines, square corners and one accent. fujin's accent
-   is its icon's vermilion (#F93601), which is oriie's own (#FA3600).
-   The accent marks things and is never text; --accent-ink is its text-safe step.
-   gnom shares this system with its own blue accent: keep the two in step by hand. */
+/* fujin ui on the shared drafting sheet. ui/sheet is copied from
+   arbxz/shadowscript-theme and loaded before this file: colours, type and the
+   controls every product shares. Change those there. This file holds what only
+   fujin has. */
 
 /* "block": the files are local and preloaded, and swapping in a font after
    the first paint moves the whole page (a layout shift). */
@@ -19,72 +18,26 @@
   font-display: block;
 }
 
+/* fujin's accent is its icon's vermilion (#F93601). The accent marks things and
+   is never text; --accent-ink is its text-safe step, 4.9:1 on paper. */
 :root {
-  color-scheme: light;
-  --font: "Familjen Grotesk Variable", "Segoe UI", system-ui, sans-serif;
-  --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Consolas, monospace;
-  /* Every control in a row (button, field, search, segmented group) is this tall */
-  --control: 34px;
-
-  /* Contrast on --bg: text 12.7, text-2 5.6, line-strong 3.0, accent-ink 4.9,
-     warn 5.5, danger 5.7, ok 6.1 */
-  --bg: #efeee9;
-  --raised: #f7f6f2;
-  --veil: rgb(239 238 233 / 0.94);
-  --text: #282828;
-  --text-2: #5e5e5b;
-  --text-3: #5e5e5b;
-  --line: #b3b3af; /* decorative rules only, 1.8:1 */
-  --line-strong: #84837e; /* outline of anything clickable, 3.0:1 */
   --accent: #fa3600;
   --accent-ink: #c42a00;
-  --on-accent: #fff;
-  --warn: #8a5300;
-  --danger: #b42318;
-  --ok: #2f6b2f;
-  --shadow: rgb(40 40 40 / 0.1);
+  --text-3: var(--text-2);
+  --veil: rgb(239 238 233 / 0.94);
 }
-
-/* The sheet at night: warm charcoal in the paper's hue, ink a step short of white,
-   accent and status colours lifted so they don't vibrate. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #1b1a18;
-    --raised: #24231f;
-    --veil: rgb(27 26 24 / 0.94);
-    --text: #e9e7e0;
-    --text-2: #a6a49c;
-    --text-3: #a6a49c;
-    --line: #3c3b37;
-    --line-strong: #7a7871;
     --accent: #ff5a2b;
     --accent-ink: #ff7a52;
-    --on-accent: #1b1a18;
-    --warn: #e3a73f;
-    --danger: #ff7b6e;
-    --ok: #8fcf86;
-    --shadow: rgb(0 0 0 / 0.45);
+    --veil: rgb(27 26 24 / 0.94);
     --sev-critical: #b42318;
   }
 }
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #1b1a18;
-  --raised: #24231f;
-  --veil: rgb(27 26 24 / 0.94);
-  --text: #e9e7e0;
-  --text-2: #a6a49c;
-  --text-3: #a6a49c;
-  --line: #3c3b37;
-  --line-strong: #7a7871;
   --accent: #ff5a2b;
   --accent-ink: #ff7a52;
-  --on-accent: #1b1a18;
-  --warn: #e3a73f;
-  --danger: #ff7b6e;
-  --ok: #8fcf86;
-  --shadow: rgb(0 0 0 / 0.45);
+  --veil: rgb(27 26 24 / 0.94);
   --sev-critical: #b42318;
 }
 
@@ -174,25 +127,14 @@ svg.i {
 .grow { flex: 1; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-/* Labels: mono, uppercase, 11px. The sheet's numbered headings count up with a
-   CSS counter, the number in the text-safe accent. Don't hand-number them. */
-.kicker,
-.list-title,
+/* Labels on elements that don't take the shared .mono-label or .kicker class. */
 .panel h2,
 .vulns h3,
 .fact .k {
-  font: 400 11px/1.3 var(--mono);
+  font: 400 var(--label) / 1.3 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-2);
-}
-.scroll { counter-reset: sheet; }
-.kicker::before,
-.list-title::before {
-  counter-increment: sheet;
-  content: counter(sheet, decimal-leading-zero);
-  color: var(--accent-ink);
-  margin-right: 8px;
 }
 
 /* ---------- Frame ---------- */
@@ -231,7 +173,7 @@ svg.i {
   display: flex;
   align-items: center;
   padding: 0 12px;
-  font: 400 11px/1.3 var(--mono);
+  font: 400 var(--label) / 1.3 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -246,7 +188,8 @@ svg.i {
   border-color: var(--line);
 }
 .titlebar .btn:hover:not(:disabled) { border-color: var(--line); }
-.titlebar .btn.primary { border-left-color: var(--text); }
+.titlebar .btn.primary { border-color: var(--text); }
+.titlebar .btn.primary:hover:not(:disabled) { border-color: var(--accent-ink); }
 .titlebar .segmented { padding: 0; }
 .titlebar .segmented button { min-width: 44px; }
 /* In the desktop app (apps/desktop/src-tauri/src/chrome.js): the caption
@@ -273,7 +216,7 @@ svg.i {
   line-height: 1.5;
 }
 
-/* ---------- Controls: outlined, uppercase; hover inverts like a selected cell ---------- */
+/* ---------- Controls: what fujin adds to the shared ones ---------- */
 /* The coloured drawing from the app icon; already cut to its own squircle */
 .app-icon {
   width: 26px;
@@ -281,68 +224,12 @@ svg.i {
   display: block;
   flex: none;
 }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: var(--control);
-  padding: 0 12px;
-  border-radius: 0;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
-}
-.btn:hover:not(:disabled) { background: var(--text); border-color: var(--text); color: var(--bg); }
-.btn:disabled { opacity: 0.4; cursor: default; }
-/* One per panel: ink fill; hover goes to the text-safe accent. */
-.btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
-.btn.primary:hover:not(:disabled) { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--on-accent); }
 .btn.sm { padding: 0 12px; }
-.icon-btn {
-  width: var(--control);
-  height: var(--control);
-  display: inline-grid;
-  place-items: center;
-  border: 1px solid var(--line-strong);
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  flex: none;
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
-}
-.icon-btn:hover:not(:disabled) { background: var(--text); border-color: var(--text); color: var(--bg); }
-.icon-btn:disabled { opacity: 0.4; cursor: default; }
 .icon-btn .chev { transition: transform 150ms ease-out; }
 .icon-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
 
-/* Tags: mono uppercase in a 1px frame. Status colours only where they carry meaning. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 0;
-  border: 1px solid var(--line-strong);
-  color: var(--text);
-  font: 400 11px/1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
+/* Tags */
 .chip svg.i { width: 12px; height: 12px; }
-.chip.accent { border-color: var(--text); }
-.chip.warn { border-color: var(--warn); color: var(--warn); }
-.chip.ok { border-color: var(--ok); color: var(--ok); }
-.chip.danger { border-color: var(--danger); color: var(--danger); }
 /* High advisories: the accent marks the frame, the text-safe step the words. */
 .chip.high { border-color: var(--accent); color: var(--accent-ink); }
 .chip.quiet { border-style: dashed; color: var(--text-2); }
@@ -355,52 +242,21 @@ svg.i {
   padding: 16px 0;
 }
 .search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--control);
-  padding: 0 10px;
-  border-radius: 0;
-  border: 1px solid var(--line-strong);
-  background: var(--raised);
-  color: var(--text-2);
   flex: 1 1 240px;
   max-width: 340px;
 }
-.search:focus-within { border-color: var(--text); outline: 2px solid var(--accent); }
-.search input { border: 0; outline: 0; background: transparent; flex: 1; min-width: 0; color: var(--text); font-size: 13px; }
-/* Segments are ruled cells; the active one is filled with ink. */
+/* More segments than fit scroll sideways. */
 .segmented {
-  display: inline-flex;
-  align-items: stretch;
-  height: var(--control);
-  border-radius: 0;
-  border: 1px solid var(--line-strong);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .segmented button {
   flex: none;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  color: var(--text);
-  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.segmented button + button { border-left: 1px solid var(--line); }
-.segmented button:hover { background: var(--raised); }
-.segmented button[aria-pressed="true"],
-.segmented button[aria-selected="true"] { background: var(--text); color: var(--bg); }
 /* The narrowest window (420px): the filter takes its own row and every tab
    fits, rather than scrolling sideways behind a hidden scrollbar. */
 @media (max-width: 520px) {
@@ -446,7 +302,7 @@ svg.i {
 }
 .tile:hover { background: var(--text); color: var(--bg); }
 .tile b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-.tile span { font: 400 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.tile span { font: 400 var(--label) / 1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
 .bar {
   height: 18px;
   border: 1px solid var(--text);
@@ -575,7 +431,7 @@ svg.i {
   gap: 8px;
 }
 .add[hidden], .monitored[hidden] { display: none; }
-.add label { font: 400 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+.add label { font: 400 var(--label) / 1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
 .add-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .add-row [hidden] { display: none; }
 
@@ -604,19 +460,8 @@ svg.i {
 .update-notice > span { flex: 1; font-weight: 600; }
 .update-notice[hidden] { display: none; }
 #help-tabs [hidden] { display: none; }
-.field {
-  flex: 1 1 260px;
-  height: var(--control);
-  padding: 0 8px;
-  border-radius: 0;
-  border: 1px solid var(--line-strong);
-  background: var(--raised);
-  outline: 0;
-  min-width: 0;
-  color: var(--text);
-}
+.field { flex: 1 1 260px; }
 .field.mono { font-size: 13px; }
-.field:focus-visible { border-color: var(--text); outline: 2px solid var(--accent); }
 .field[aria-invalid="true"] { border-color: var(--danger); }
 .help { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .error { margin: 0; font-size: 12px; color: var(--danger); font-weight: 600; }
@@ -660,8 +505,6 @@ svg.i {
 .panel {
   margin: 16px 0;
   padding: 16px;
-  border: 1px solid var(--text);
-  box-shadow: 6px 6px 0 var(--shadow);
   display: grid;
   gap: 12px;
 }
@@ -676,7 +519,7 @@ svg.i {
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; max-width: 72ch; }
 .steps code { font-size: 12px; padding: 1px 5px; border: 1px solid var(--line); background: var(--raised); }
 .prompts { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-2); }
-.sub { margin: 4px 0 0; font: 400 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+.sub { margin: 4px 0 0; font: 400 var(--label) / 1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
 .link-btn {
   border: 0;
   padding: 0;
@@ -747,7 +590,7 @@ select.field { flex: none; width: 100%; cursor: pointer; }
   overflow: auto;
 }
 .intro::backdrop { background: rgb(27 26 24 / 0.25); }
-.intro-top { display: flex; align-items: center; justify-content: space-between; font: 400 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.intro-top { display: flex; align-items: center; justify-content: space-between; font: 400 var(--label) / 1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
 .intro-body { display: grid; gap: 10px; padding: 8px 0 4px; min-height: 190px; align-content: start; }
 .intro-body h2 { margin: 4px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; outline: 0; }
 .intro-body p { margin: 0; font-size: 14px; line-height: 1.5; }
@@ -782,7 +625,7 @@ select.field { flex: none; width: 100%; cursor: pointer; }
 
 .snippet { display: grid; gap: 6px; min-width: 0; }
 .snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.snippet h3 { margin: 0; font: 400 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+.snippet h3 { margin: 0; font: 400 var(--label) / 1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
 .code {
   margin: 0;
   padding: 10px 12px;
@@ -808,7 +651,7 @@ select.field { flex: none; width: 100%; cursor: pointer; }
 .activity { margin: 0; padding: 0; list-style: none; font-size: 13px; border-top: 1px solid var(--line); }
 .activity li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .activity .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.activity .when { flex: none; font: 400 11px/1.3 var(--mono); }
+.activity .when { flex: none; font: 400 var(--label) / 1.3 var(--mono); }
 @media (max-width: 760px) {
   .activity li { flex-wrap: wrap; row-gap: 4px; }
   .activity .when { width: 100%; padding-left: 26px; }

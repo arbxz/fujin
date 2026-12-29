@@ -63,6 +63,13 @@ it on. On a push that touches `apps/desktop`, it also runs the bundle and
 (`.github/workflows/ci.yml`) runs the same checks, plus Lighthouse on the
 dashboard (`pnpm run lighthouse`, budgets in `lighthouserc.json`).
 
+## Styles
+
+`ui/sheet/` is copied from the `arbxz/shadowscript-theme` repo: colours, type
+and the controls every Shadowscript product shares. Change it there and sync
+it, never edit it here (a test checks). `ui/styles.css` holds what only fujin
+has.
+
 ## Practices
 
 arbxz's standards apply here: load the `arbxz-practices` skill when a phase
