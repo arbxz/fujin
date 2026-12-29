@@ -56,6 +56,7 @@
             <div class="segmented" role="tablist" aria-label="Help topics" id="help-tabs">
               <button type="button" role="tab" id="tab-assistant" aria-controls="help-assistant" aria-selected="true">Assistant</button>
               <button type="button" role="tab" id="tab-cli" aria-controls="help-cli" aria-selected="false" tabindex="-1">Command line</button>
+              <button type="button" role="tab" id="tab-apps" aria-controls="help-apps" aria-selected="false" tabindex="-1">Other apps</button>
               <button type="button" role="tab" id="tab-updates" aria-controls="help-updates" aria-selected="false" tabindex="-1" hidden>Updates</button>
             </div>
             <span class="grow"></span>
@@ -104,6 +105,14 @@
               <button class="link-btn" type="button" id="cli-to-cmd">Open Commands</button> to build any of these lines with its options.
               Scan and dry runs can run right there.
             </p>
+          </div>
+
+          <div class="tab-body" role="tabpanel" id="help-apps" aria-labelledby="tab-apps" hidden>
+            <p class="secondary">Two more apps by arbxz that work well with fujin. Each one works on its own.</p>
+            <ul class="steps">
+              <li><a href="https://github.com/arbxz/gnom" target="_blank" rel="noopener noreferrer">gnom</a>: finds the disk space dev work leaves behind (node_modules, build output, package caches, unused containers) and deletes what you pick.</li>
+              <li><a href="https://github.com/arbxz/kodo" target="_blank" rel="noopener noreferrer">Kodo</a>: keeps a board of tickets, todos and ideas for each project, which Claude can update as it works.</li>
+            </ul>
           </div>
 
           <div class="tab-body" role="tabpanel" id="help-updates" aria-labelledby="tab-updates" hidden>

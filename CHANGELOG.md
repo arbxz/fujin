@@ -5,12 +5,27 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
-## [2.6.2] - 2026-12-29
+## [2.7.1] - 2026-12-29
 
 ### Changed
 
 - The dashboard takes its colours, type and controls from the styles shared
   with the other Shadowscript apps. It looks the same as before.
+
+## [2.7.0] - 2026-12-29
+
+### Added
+
+- When gnom or Kodo is on the same computer, `fujin mcp` tells the assistant
+  how to use them together, such as putting an advisory that needs a new major
+  on a Kodo ticket. fujin works the same without them.
+
+## [2.6.2] - 2026-12-29
+
+### Added
+
+- Help has an Other apps tab that points to gnom, which frees disk space, and
+  Kodo, which tracks projects.
 
 ## [2.6.1] - 2026-12-25
 

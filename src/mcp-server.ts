@@ -11,6 +11,7 @@ import consola, { type ConsolaReporter } from "consola";
 import { runPendingCleanups } from "./cleanup.js";
 import { canAttemptFix } from "./fix.js";
 import { runPipeline } from "./pipeline.js";
+import { findNeighbours, neighbourHints, type Neighbour } from "./neighbours.js";
 import type { Job, Presence } from "./presence.js";
 import { mapWithLimit } from "./semaphore.js";
 import { FIX_TOOLS, TOOLS, type ToolDef } from "./mcp-tools.js";
@@ -243,6 +244,8 @@ export interface McpServerOptions {
   pipeline?: PipelineRunner;
   /** Tells an open dashboard who is connected and what they are doing */
   presence?: Presence;
+  /** For tests: which of the user's other apps are on this computer */
+  neighbours?: Neighbour[];
 }
 
 /** What came of a call, in a few words, for the dashboard */
@@ -281,7 +284,9 @@ export function createMcpServer(ws: Workspace, version: string, options: McpServ
     { name: "fujin", title: "fujin", version },
     {
       capabilities: { tools: {}, prompts: {} },
-      instructions: readOnly ? READ_ONLY_INSTRUCTIONS : INSTRUCTIONS,
+      instructions: [readOnly ? READ_ONLY_INSTRUCTIONS : INSTRUCTIONS, neighbourHints(options.neighbours ?? findNeighbours())]
+        .filter(Boolean)
+        .join("\n\n"),
     },
   );
   // One fix at a time: two runs over the same repository would branch and
