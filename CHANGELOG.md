@@ -5,6 +5,13 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.6.2] - 2026-12-29
+
+### Added
+
+- Help has an Other apps tab that points to gnom, which frees disk space, and
+  Kodo, which tracks projects.
+
 ## [2.6.1] - 2026-12-25
 
 ### Changed

@@ -685,6 +685,13 @@ out of version control. A relative `reportPath` in a config file is read from
 that file's folder, so reports don't land in whichever repository you run
 fujin from. `--report` is still read from the current folder.
 
+## Works well with
+
+- [gnom](https://github.com/arbxz/gnom): finds the disk space dev work leaves behind (node_modules, build output, package caches, unused containers) and deletes what you pick.
+- [Kodo](https://github.com/arbxz/kodo): keeps a board of tickets, todos and ideas for each project, which Claude can update as it works.
+
+Each app works on its own. None of them needs the others.
+
 ## Development
 
 The repository is a pnpm workspace. The CLI is the root package (the one that
