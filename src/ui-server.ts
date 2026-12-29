@@ -40,15 +40,21 @@ const STATIC: Record<string, string> = {
   "/app.js": "app.js",
   "/window-chrome.js": "window-chrome.js",
   "/styles.css": "styles.css",
-  // Shared with the other products, copied from arbxz/shadowscript-theme
-  "/sheet/tokens.css": "sheet/tokens.css",
-  "/sheet/parts.css": "sheet/parts.css",
   "/fujin.png": "fujin.png",
   "/fujin-128.png": "fujin-128.png",
   // Self-hosted, so the page needs no network: Familjen Grotesk and Geist Mono (OFL)
   "/fonts/familjen-grotesk.woff2": "fonts/familjen-grotesk.woff2",
   "/fonts/geist-mono.woff2": "fonts/geist-mono.woff2",
 };
+
+/**
+ * What /styles.css is made of, in order: the styles shared with the other
+ * products (copied from arbxz/shadowscript-theme), then fujin's own, which win.
+ * Sent as one file without its comments, because both delay the first paint.
+ */
+const STYLES = ["sheet/tokens.css", "sheet/parts.css", "styles.css"];
+
+const readText = (file: string) => fs.readFile(path.join(UI_DIR, file), "utf-8");
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -145,7 +151,9 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServer> {
           ? page()
           : /\.(png|woff2)$/.test(file)
             ? await fs.readFile(path.join(UI_DIR, file))
-            : await fs.readFile(path.join(UI_DIR, file), "utf-8");
+            : file === "styles.css"
+              ? (await Promise.all(STYLES.map(readText))).join("\n").replace(/\/\*[\s\S]*?\*\//g, "")
+              : await readText(file);
       res.writeHead(200, {
         "content-type": TYPES[path.extname(file)],
         "content-length": Buffer.byteLength(body),

@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "fujin-desktop"
-version = "2.7.1"
+version = "2.7.2"
 dependencies = [
  "serde",
  "serde_json",
