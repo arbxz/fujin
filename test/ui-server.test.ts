@@ -123,16 +123,17 @@ describe("fujin ui server", () => {
     assert.equal((await request(s, "/styles.css")).status, 200);
   });
 
-  it("serves every stylesheet the page links", async () => {
+  it("sends the shared styles and fujin's own as one stylesheet, its own last", async () => {
     const s = await start();
-    const { body } = await request(s, "/");
-    const sheets = [...body.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => String(m[1]));
-    assert.deepEqual(sheets, ["/sheet/tokens.css", "/sheet/parts.css", "/styles.css"]);
-    for (const sheet of sheets) {
-      const res = await request(s, sheet);
-      assert.equal(res.status, 200, sheet);
-      assert.match(String(res.headers["content-type"]), /text\/css/);
-    }
+    const { body: page } = await request(s, "/");
+    assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]), ["/styles.css"]);
+    const { body } = await request(s, "/styles.css");
+    const files = await Promise.all(
+      ["sheet/tokens.css", "sheet/parts.css", "styles.css"].map((f) => fs.readFile(path.join(UI_DIR, f), "utf8")),
+    );
+    const rules = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+    assert.equal(rules(body), rules(files.join("\n")));
+    assert.ok(!body.includes("/*"));
   });
 
   it("keeps the shared styles as unedited copies from arbxz/shadowscript-theme", async () => {

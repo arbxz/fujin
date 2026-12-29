@@ -5,6 +5,13 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.7.2] - 2026-12-29
+
+### Fixed
+
+- The dashboard draws as fast as it did before 2.7.1: its styles arrive in one
+  file again.
+
 ## [2.7.1] - 2026-12-29
 
 Versions 2.6.2 and 2.7.0 were not published on their own. This release includes
