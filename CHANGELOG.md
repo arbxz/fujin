@@ -5,6 +5,14 @@ All notable changes to fujin are recorded here. The format follows
 [semantic versioning](https://semver.org/). The release workflow publishes the
 section for a version as that release's notes.
 
+## [2.7.0] - 2026-12-29
+
+### Added
+
+- When gnom or Kodo is on the same computer, `fujin mcp` tells the assistant
+  how to use them together, such as putting an advisory that needs a new major
+  on a Kodo ticket. fujin works the same without them.
+
 ## [2.6.2] - 2026-12-29
 
 ### Added

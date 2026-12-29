@@ -91,6 +91,16 @@ The assistant picks the tools; you ask in plain words. Some that work well:
 - "Fix the high advisories on my-app." previews, then runs `apply_fix` once
   you agree, and gives you the fix branch to review.
 
+## With gnom and Kodo
+
+When `fujin mcp` starts, it checks whether gnom and Kodo have run on this
+computer (`src/neighbours.ts`). It looks for one of their files and reads
+nothing. For each one it finds, it adds a few lines to the instructions the
+assistant gets: put advisories that need a new major on a Kodo ticket, and use
+gnom when the disk is full. The assistant does the work through each app's own
+connection. fujin never calls the other two, and nothing changes when they
+aren't there.
+
 ## If it doesn't show up
 
 - **It works, but its name isn't in the title bar:** the client started an
